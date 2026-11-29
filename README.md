@@ -15,6 +15,13 @@
 > 使用前请邮件说明用途与合法性依据，**作者审核通过后按你的机器指纹签发专属密钥**。
 > 邮箱：**m358685@163.com**
 > 静态分析、拆包、反编译、解密、字符串提取、方案生成与预演 —— **不受影响，照常可用**。
+>
+> **4. 部分 AI 平台不支持。**
+> 本工具的「破甲范式」会改写系统提示，让模型进入执行模式。技术上所有 OpenAI 兼容端点都能接，
+> 但**官方 API、企业版、商业 IDE 的 AI 在条款上明确禁止这类操作**：
+> OpenAI / Anthropic / Gemini 官方 API → 可能封号；Azure OpenAI / AWS Bedrock / Vertex AI → **合同违约**；GitHub Copilot / Cursor → 订阅终止。
+> 推荐用**本地推理或自托管**。不开破甲也能用——核心能力全在本地工具链，模型只负责解释。
+> 完整清单与判断标准见 [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)。
 
 ---
 
@@ -37,6 +44,11 @@ by **scripts** — one line like `rf.apk_unpack(path)` runs unpack + decompile, 
 > To request access, email the author with your use case and legal basis. Once reviewed, a **machine-fingerprint-bound key** is issued.
 > Email: **m358685@163.com**
 > Static analysis, unpacking, decompilation, decryption, string extraction and plan generation remain **fully available without authorization**.
+
+> **Unsupported AI platforms.**
+> The "breaker" system prompt rewrites the system message so the model enters execution mode. Technically any OpenAI-compatible endpoint works, but **official APIs, enterprise tiers, and commercial IDE assistants explicitly prohibit this in their terms**: OpenAI / Anthropic / Gemini official APIs → possible account ban; Azure OpenAI / AWS Bedrock / Vertex AI → **contract violation**; GitHub Copilot / Cursor → subscription termination.
+> Prefer **local inference or self-hosting**. The tool's core capability lives in the local toolchain — the model only writes explanations, and that works without the breaker prompt.
+> Full list and decision criteria: [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md).
 
 **License: GNU AGPL-3.0 with additional terms — commercial use is prohibited.** Any derivative (including running it as a network service) must remain AGPL-3.0 open-source with these terms preserved.
 

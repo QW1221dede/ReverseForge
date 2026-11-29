@@ -32,6 +32,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import queue
 import subprocess
@@ -460,8 +461,16 @@ class App(_ROOT_BASE):
         self._build_snippets_tab(nb)
         self._build_patch_tab(nb)
         self._build_repl_tab(nb)
+        self._build_agent_tab(nb)
         self._build_chat_tab(nb)
         self._build_fullauto_tab(nb)
+
+        # AI 主导：默认停在 AI 工作台
+        try:
+            if getattr(self, "_agent_tab_id", None):
+                nb.select(self._agent_tab_id)
+        except Exception:                            # noqa: BLE001
+            pass
 
     # ---------------- 状态栏 ----------------
     def _build_status(self) -> None:
@@ -2460,6 +2469,244 @@ class App(_ROOT_BASE):
     # ===================================================================
     # 对话（自然语言 → 计划 → 调工具）
     # ===================================================================
+    # ---------------- AI 工作台 ----------------
+    def _build_agent_tab(self, nb) -> None:
+        """Agent 平台式布局：细标题栏 + 中部执行流 + 底部悬浮输入卡片。"""
+        f = tk.Frame(nb, bg=T.BG)
+        self._agent_tab_id = nb.add(f, text="  AI 工作台  ")
+
+        # ---- 顶部细栏：标题 + 模型 ----
+        top = tk.Frame(f, bg=T.BG)
+        top.pack(fill="x", padx=20, pady=(12, 2))
+        tk.Label(top, text="AI 主导", bg=T.BG, fg=T.TEXT,
+                 font=(T.UI_FONT[0], T.UI_FONT[1] + 1, "bold")).pack(side="left")
+        self.lbl_agent_model = tk.Label(top, text="模型：检查中…", bg=T.BG,
+                                        fg=T.MUTED, font=T.UI_FONT_S)
+        self.lbl_agent_model.pack(side="right")
+
+        # ---- 第二行：目标 + 开关 ----
+        tf = tk.Frame(f, bg=T.BG)
+        tf.pack(fill="x", padx=20, pady=(2, 6))
+        tk.Label(tf, text="目标", bg=T.BG, fg=T.MUTED,
+                 font=T.UI_FONT_S).pack(side="left")
+        self.agent_target = ttk.Entry(tf)
+        self.agent_target.pack(side="left", fill="x", expand=True, padx=(8, 12))
+        self.agent_target.insert(0, "")
+
+        self.var_deep = tk.BooleanVar(value=True)
+        self.var_cn = tk.BooleanVar(value=True)
+        self.var_par = tk.BooleanVar(value=True)
+        self.var_write = tk.BooleanVar(value=False)
+        for txt, var in (("写操作", self.var_write), ("并行", self.var_par),
+                         ("中文", self.var_cn), ("深思", self.var_deep)):
+            ttk.Checkbutton(tf, text=txt, variable=var).pack(side="right", padx=(6, 0))
+
+        # ---- 底部：悬浮输入卡片（先 pack，避免被日志挤掉）----
+        bottom = tk.Frame(f, bg=T.BG)
+        bottom.pack(side="bottom", fill="x", padx=20, pady=(4, 12))
+
+        card = tk.Frame(bottom, bg=T.PANEL, highlightbackground=T.BORDER,
+                        highlightthickness=1)
+        card.pack(fill="x")
+
+        self.agent_goal = tk.Text(
+            card, height=3, width=1, bg=T.PANEL, fg=T.TEXT,
+            insertbackground=T.TEXT, selectbackground=T.SEL, selectforeground=T.TEXT,
+            font=T.UI_FONT, borderwidth=0, highlightthickness=0,
+            padx=12, pady=10, wrap="word", undo=True)
+        self.agent_goal.pack(fill="x")
+        self.agent_goal.bind("<Control-Return>",
+                             lambda e: (self._agent_start(), "break")[1])
+        self.agent_goal.bind("<FocusIn>",
+                             lambda e: card.configure(highlightbackground=T.ACCENT))
+        self.agent_goal.bind("<FocusOut>",
+                             lambda e: card.configure(highlightbackground=T.BORDER))
+
+        bar = tk.Frame(card, bg=T.PANEL)
+        bar.pack(fill="x", padx=10, pady=(0, 8))
+        self.lbl_agent_state = tk.Label(bar, text="就绪", bg=T.PANEL, fg=T.MUTED,
+                                        font=T.UI_FONT_S, anchor="w")
+        self.lbl_agent_state.pack(side="left", fill="x", expand=True)
+        self.btn_agent = ttk.Button(bar, text="开 始", style="Accent.TButton",
+                                    command=self._agent_start)
+        self.btn_agent.pack(side="right")
+        self.btn_agent_stop = ttk.Button(bar, text="停", style="Ghost.TButton",
+                                         command=self._agent_stop, state="disabled")
+        self.btn_agent_stop.pack(side="right", padx=(0, 6))
+        ttk.Button(bar, text="清空", style="Ghost.TButton",
+                   command=self._agent_clear).pack(side="right", padx=(0, 6))
+
+        # ---- 中部：执行流 ----
+        mid = tk.Frame(f, bg=T.BG)
+        mid.pack(fill="both", expand=True, padx=20, pady=(2, 0))
+        self.agent_log = tk.Text(
+            mid, width=1, height=1, bg=T.BG, fg=T.TEXT,
+            insertbackground=T.BG, selectbackground=T.SEL, selectforeground=T.TEXT,
+            font=T.MONO_FONT, borderwidth=0, highlightthickness=0,
+            padx=6, pady=4, wrap="word", state="disabled")
+        self.agent_log.pack(side="left", fill="both", expand=True)
+        mount_scroll(self.agent_log, mid)
+        self.agent_log.tag_configure("user", foreground=T.TEXT,
+                                     background=T.PANEL2, spacing1=10, spacing3=10,
+                                     lmargin1=12, lmargin2=12, rmargin=40)
+        self.agent_log.tag_configure("think", foreground=T.MUTED,
+                                     spacing1=8, lmargin1=4, lmargin2=12)
+        self.agent_log.tag_configure("step", foreground=T.TEXT,
+                                     spacing1=4, lmargin1=4, lmargin2=12,
+                                     font=(T.MONO_FONT[0], max(9, T.MONO_FONT[1] - 1)))
+        self.agent_log.tag_configure("sum", foreground=T.MUTED,
+                                     lmargin1=16, lmargin2=16, rmargin=20)
+        self.agent_log.tag_configure("ok", foreground=T.OK, spacing1=10, spacing3=6)
+        self.agent_log.tag_configure("err", foreground=T.ERR)
+        self.agent_log.tag_configure("hint", foreground=T.MUTED)
+        self.agent_log.tag_configure("hr", foreground=T.BORDER)
+
+        self._agent_q: "queue.Queue" = queue.Queue()
+        self._agent_loop = None
+        self._agent_busy = False
+        self.after(150, self._agent_pump)
+        self.after(300, self._agent_refresh_model)
+        self._agent_append("把路径写进上面的「目标」（多个用 ; 分隔，可留空），"
+                           "下面说一句要做什么，Ctrl+Enter 开跑。\n", "hint")
+
+    def _agent_append(self, text: str, tag: str = "step") -> None:
+        w = self.agent_log
+        w.configure(state="normal")
+        w.insert("end", text, tag)
+        w.see("end")
+        w.configure(state="disabled")
+
+    def _agent_refresh_model(self) -> None:
+        try:
+            from ..agent.loop import _load_llm_cfg
+            cfg = _load_llm_cfg()
+            if cfg:
+                self.lbl_agent_model.configure(text="模型：" + str(cfg.get("model", "?")),
+                                               fg=T.OK)
+            else:
+                self.lbl_agent_model.configure(
+                    text="模型：未配置（设置里填 llm.base_url/api_key/model）", fg=T.ERR)
+        except Exception:                              # noqa: BLE001
+            self.lbl_agent_model.configure(text="模型：读取失败", fg=T.ERR)
+
+    def _agent_pump(self) -> None:
+        try:
+            while True:
+                kind, payload = self._agent_q.get_nowait()
+                self._agent_render(kind, payload)
+        except queue.Empty:
+            pass
+        except Exception:                              # noqa: BLE001
+            pass
+        if getattr(self, "_closing", False):
+            return
+        self.after(120, self._agent_pump)
+
+    def _agent_render(self, kind: str, p) -> None:
+        if kind == "start":
+            self.lbl_agent_state.configure(
+                text=f"运行中 · 目标 {len(p.get('targets') or [])} 个 · "
+                     f"工具 {p.get('tools', 0)} 个")
+        elif kind == "think":
+            self._agent_append(f"[第 {p.get('round')} 轮] {p.get('text', '')}\n", "think")
+        elif kind == "step":
+            mark = "✓" if p.get("ok") else "✗"
+            args = json.dumps(p.get("args") or {}, ensure_ascii=False)
+            self._agent_append(
+                f"[{p.get('step')}] {p.get('tool')}({args[:90]}) {mark} "
+                f"{p.get('elapsed', 0)}s\n", "step")
+            s = (p.get("summary") or "").strip()
+            if s:
+                self._agent_append("    " + s.replace("\n", "\n    ")[:1200] + "\n", "sum")
+        elif kind == "compress":
+            self._agent_append(
+                f"— 上下文压缩：{p.get('before')} → {p.get('after')} 字\n", "hint")
+        elif kind == "error":
+            self._agent_append(f"! {p.get('error') or p.get('text') or p}\n", "err")
+        elif kind == "final":
+            self._agent_append("\n" + (p.get("text") or "") + "\n", "ok")
+        elif kind == "idle":
+            self._agent_busy = False
+            try:
+                self.btn_agent.configure(state="normal")
+                self.btn_agent_stop.configure(state="disabled")
+            except Exception:                          # noqa: BLE001
+                pass
+            self.lbl_agent_state.configure(text="就绪")
+
+    def _agent_start(self) -> None:
+        if getattr(self, "_agent_busy", False):
+            return
+        goal = self.agent_goal.get("1.0", "end").strip()
+        if not goal:
+            self._agent_append("先在下面写一句要做什么。\n", "err")
+            self.agent_goal.focus_set()
+            return
+        raw = self.agent_target.get().strip()
+        targets = [x.strip().strip('"') for x in raw.replace("\n", ";").split(";")
+                   if x.strip()]
+
+        self._agent_busy = True
+        self.btn_agent.configure(state="disabled")
+        self.btn_agent_stop.configure(state="normal")
+        # 用户气泡
+        block = "\n" + goal + "\n"
+        if targets:
+            block += "目标：" + "  ".join(targets[:6]) + (" …" if len(targets) > 6 else "") + "\n"
+        self._agent_append(block, "user")
+        self._agent_append("─" * 46 + "\n", "hr")
+
+        threading.Thread(target=self._agent_worker, args=(goal, targets),
+                         daemon=True).start()
+
+    def _agent_worker(self, goal: str, targets: list) -> None:
+        try:
+            from ..api import make_api
+            from ..agent.loop import AgentLoop
+            from ..agent import typeplugins as tp
+
+            hints = []
+            for t in targets[:20]:
+                try:
+                    h = tp.match_file(t)
+                except Exception:                      # noqa: BLE001
+                    h = None
+                if h:
+                    hints.append({"path": t, "name": h["name"],
+                                  "tools": h["tools"], "note": h["note"]})
+                    self._agent_q.put(("think", {
+                        "round": 0,
+                        "text": f"类型预判 {t} → {h['name']}；推荐 {h['tools']}"}))
+
+            loop = AgentLoop(
+                make_api(),
+                deep_think=bool(self.var_deep.get()),
+                force_chinese=bool(self.var_cn.get()),
+                parallel=bool(self.var_par.get()),
+                allow_write=bool(self.var_write.get()),
+                on_event=lambda k, p: self._agent_q.put((k, p)),
+            )
+            self._agent_loop = loop
+            r = loop.run(goal, targets, hints)
+            self._agent_q.put(("final", {"text": r.text()}))
+        except Exception as e:                         # noqa: BLE001
+            self._agent_q.put(("error", {"text": f"{type(e).__name__}: {e}"}))
+        finally:
+            self._agent_q.put(("idle", {}))
+
+    def _agent_stop(self) -> None:
+        if self._agent_loop:
+            try:
+                self._agent_loop.stop()
+                self._agent_append("— 已请求停止，当前这步跑完就停\n", "err")
+            except Exception:                          # noqa: BLE001
+                pass
+
+    def _agent_clear(self) -> None:
+        self.agent_log.configure(state="normal")
+        self.agent_log.delete("1.0", "end")
+        self.agent_log.configure(state="disabled")
+
     def _build_chat_tab(self, nb) -> None:
         f = tk.Frame(nb, bg=T.PANEL)
         nb.add(f, text="  对话  ")

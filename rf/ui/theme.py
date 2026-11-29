@@ -2,44 +2,125 @@
 # -*- coding: utf-8 -*-
 """
 ============================================================================
- rf.ui.theme · 视觉层
+ rf.ui.theme · 视觉层（双主题）
 ============================================================================
 
-    深色工具风配色 + 统一字体 + ttk 样式。
-    刻意不用第三方主题库 —— 打包后任何额外依赖都会变成事故源。
+    两套调色板，模块级变量随主题切换而重绑；app.py 用 `T.BG` 这种属性访问，
+    所以 set_theme() 之后新建的控件自动拿到新颜色。
 
-    配色逻辑：
-        背景近黑（长时间盯代码不刺眼）
-        强调色只用一种（橙），全部"可点击/进行中"都用它
-        状态色三档：绿=可用 黄=注意 红=错误
+    浅色（默认）：白底 + 浅灰面板 + 深灰字 + 蓝色主操作
+                 布局留白、细边框、低饱和，参照 Open ReverseLab 的克制风
+    深色：        近黑底 + 橙强调，长时间盯代码不刺眼
+
+    刻意不用第三方主题库 —— 打包后任何额外依赖都会变成事故源。
 ============================================================================
 """
 
 from __future__ import annotations
 
-import sys
+import os
 import tkinter as tk
 from tkinter import ttk
 
-# ---------------- 调色板 ----------------
-BG        = "#0e1014"     # 窗口底
-PANEL     = "#151821"     # 面板
-PANEL2    = "#1b1f2a"     # 次级面板 / 输入框
-BORDER    = "#262c39"     # 分隔线
-TEXT      = "#d6dbe6"     # 主文字
-MUTED     = "#79839a"     # 次要文字
-ACCENT    = "#ff8a3d"     # 强调（橙）
-ACCENT_D  = "#cc6a26"     # 强调按下
-OK        = "#3ddc84"     # 可用
-WARN      = "#f2c14e"     # 注意
-ERR       = "#ff5f5f"     # 错误
-SEL       = "#232a38"     # 选中行
-TERM_BG   = "#0b0d11"     # 终端背景
-TERM_FG   = "#c8d0de"
-TERM_OK   = "#4ade80"
-TERM_WARN = "#fbbf24"
-TERM_ERR  = "#f87171"
-TERM_CMD  = "#7dd3fc"
+# ---------------- 深色 ----------------
+_DARK = {
+    "BG":        "#0e1014",   # 窗口底
+    "PANEL":     "#151821",   # 面板
+    "PANEL2":    "#1b1f2a",   # 次级面板 / 输入框
+    "BORDER":    "#262c39",   # 分隔线
+    "TEXT":      "#d6dbe6",   # 主文字
+    "MUTED":     "#79839a",   # 次要文字
+    "ACCENT":    "#ff8a3d",   # 强调（橙）
+    "ACCENT_D":  "#cc6a26",
+    "ACCENT_H":  "#ffa15f",   # 悬停
+    "ON_ACCENT": "#141414",   # 强调底上的字
+    "OK":        "#3ddc84",
+    "WARN":      "#f2c14e",
+    "ERR":       "#ff5f5f",
+    "SEL":       "#232a38",   # 选中行
+    "TERM_BG":   "#0b0d11",
+    "TERM_FG":   "#c8d0de",
+    "TERM_OK":   "#4ade80",
+    "TERM_WARN": "#fbbf24",
+    "TERM_ERR":  "#f87171",
+    "TERM_CMD":  "#7dd3fc",
+    "TRACK":     "#2b3243",   # 进度槽
+    "SCROLL_BG": "#3c4658",
+    "SCROLL_TR": "#12161d",
+    "SCROLL_HV": "#55617a",
+    "SCROLL_LT": "#4a5568",
+    "DISABLED":  "#5a4029",
+    "DISABLED_FG": "#9a8775",
+}
+
+# ---------------- 浅色 ----------------
+_LIGHT = {
+    "BG":        "#ffffff",
+    "PANEL":     "#f7f8fa",
+    "PANEL2":    "#f0f1f3",
+    "BORDER":    "#e4e6eb",
+    "TEXT":      "#1f2328",
+    "MUTED":     "#6b7280",
+    "ACCENT":    "#2563eb",   # 蓝：主操作 / 选中 / 进度
+    "ACCENT_D":  "#1d4ed8",
+    "ACCENT_H":  "#3b82f6",
+    "ON_ACCENT": "#ffffff",
+    "OK":        "#15803d",
+    "WARN":      "#b45309",
+    "ERR":       "#dc2626",
+    "SEL":       "#e9ebef",
+    "TERM_BG":   "#fbfbfc",
+    "TERM_FG":   "#24292f",
+    "TERM_OK":   "#15803d",
+    "TERM_WARN": "#b45309",
+    "TERM_ERR":  "#b91c1c",
+    "TERM_CMD":  "#0550ae",
+    "TRACK":     "#e9ebef",
+    "SCROLL_BG": "#ced2d9",
+    "SCROLL_TR": "#f2f3f5",
+    "SCROLL_HV": "#aab0ba",
+    "SCROLL_LT": "#d8dce2",
+    "DISABLED":  "#e5e7eb",
+    "DISABLED_FG": "#9ca3af",
+}
+
+_PALETTES = {"dark": _DARK, "light": _LIGHT}
+_current = "light"
+
+
+def _bind(name: str) -> None:
+    """把调色板写进模块全局，供 T.BG 这类属性访问拿到新值。"""
+    global _current, BG, PANEL, PANEL2, BORDER, TEXT, MUTED
+    global ACCENT, ACCENT_D, ACCENT_H, ON_ACCENT, OK, WARN, ERR, SEL
+    global TERM_BG, TERM_FG, TERM_OK, TERM_WARN, TERM_ERR, TERM_CMD
+    global TRACK, SCROLL_BG, SCROLL_TR, SCROLL_HV, SCROLL_LT, DISABLED, DISABLED_FG
+    p = _PALETTES[name]
+    _current = name
+    g = globals()
+    for k, v in p.items():
+        g[k] = v
+
+
+def set_theme(name: str) -> str:
+    """切换主题。返回实际生效的名字（未知值回落到 light）。"""
+    name = (name or "").strip().lower()
+    if name not in _PALETTES:
+        name = "light"
+    _bind(name)
+    return name
+
+
+def current_theme() -> str:
+    return _current
+
+
+def default_theme() -> str:
+    """环境变量 RF_UI_THEME 可覆盖；默认浅色。"""
+    return os.environ.get("RF_UI_THEME", "light")
+
+
+# 先绑定默认主题，模块导入后 T.BG 等立即可用
+_bind("light")
 
 # ---------------- 字体 ----------------
 def _pick(cands: list[str], fallback: str) -> str:
@@ -64,9 +145,11 @@ UI_FONT_B = ""
 MONO_FONT = ""
 
 
-def apply(root: tk.Misc, scale: float = 1.0) -> ttk.Style:
+def apply(root: tk.Misc, scale: float = 1.0, theme: str = "") -> ttk.Style:
     """给整个应用套样式。返回 Style 以便局部微调。"""
     global UI_FONT, UI_FONT_S, UI_FONT_B, MONO_FONT
+
+    set_theme(theme or default_theme())
 
     ui = _pick(_UI_CANDS, "TkDefaultFont")
     mono = _pick(_MONO_CANDS, "Courier New")
@@ -100,19 +183,19 @@ def apply(root: tk.Misc, scale: float = 1.0) -> ttk.Style:
     st.map("TCheckbutton", background=[("active", PANEL)],
            foreground=[("disabled", MUTED)])
 
-    # 按钮：默认扁平，强调按钮橙底
+    # 按钮：默认扁平，强调按钮实心
     st.configure("TButton", background=PANEL2, foreground=TEXT, font=UI_FONT,
                  borderwidth=0, padding=(10, 6), relief="flat")
     st.map("TButton",
            background=[("active", SEL), ("pressed", BORDER), ("disabled", PANEL)],
            foreground=[("disabled", MUTED)])
-    st.configure("Accent.TButton", background=ACCENT, foreground="#141414",
+    st.configure("Accent.TButton", background=ACCENT, foreground=ON_ACCENT,
                  font=(UI_FONT[0], UI_FONT[1], "bold"), borderwidth=0,
                  padding=(14, 7))
     st.map("Accent.TButton",
-           background=[("active", "#ffa15f"), ("pressed", ACCENT_D),
-                       ("disabled", "#5a4029")],
-           foreground=[("disabled", "#9a8775")])
+           background=[("active", ACCENT_H), ("pressed", ACCENT_D),
+                       ("disabled", DISABLED)],
+           foreground=[("disabled", DISABLED_FG)])
     st.configure("Ghost.TButton", background=PANEL, foreground=MUTED,
                  borderwidth=0, padding=(8, 4))
     st.map("Ghost.TButton", background=[("active", PANEL2)],
@@ -129,8 +212,7 @@ def apply(root: tk.Misc, scale: float = 1.0) -> ttk.Style:
     st.map("TCombobox", fieldbackground=[("readonly", PANEL2)],
            foreground=[("readonly", TEXT)])
 
-    # 数字微调框：ttk 没有内建 TSpinbox 样式，不显式配就会退回系统浅色主题，
-    # 结果是「白底 + 浅字」，在深色界面上几乎看不见（用户眼里就是「显示不出来」）。
+    # 数字微调框：ttk 没有内建 TSpinbox 样式，不显式配就会退回系统主题
     _sb_opts = dict(fieldbackground=PANEL2, background=PANEL2, foreground=TEXT,
                     arrowcolor=MUTED, insertcolor=ACCENT, borderwidth=0,
                     padding=(6, 5))
@@ -143,11 +225,11 @@ def apply(root: tk.Misc, scale: float = 1.0) -> ttk.Style:
     except Exception:                                    # noqa: BLE001
         pass
 
-    # 进度条：cl​am 下 thickness 太薄会看不见，6px + 亮一档的底槽才够
-    st.configure("TProgressbar", background=ACCENT, troughcolor="#2b3243",
+    # 进度条
+    st.configure("TProgressbar", background=ACCENT, troughcolor=TRACK,
                  borderwidth=0, thickness=6, lightcolor=ACCENT, darkcolor=ACCENT)
     st.configure("Thin.Horizontal.TProgressbar", background=ACCENT,
-                 troughcolor="#2b3243", borderwidth=0, thickness=6,
+                 troughcolor=TRACK, borderwidth=0, thickness=6,
                  lightcolor=ACCENT, darkcolor=ACCENT)
 
     # Notebook
@@ -162,14 +244,12 @@ def apply(root: tk.Misc, scale: float = 1.0) -> ttk.Style:
     st.configure("TPanedwindow", background=BG)
     st.configure("Sash", sashthickness=6, gripcount=0, background=BG)
 
-    # 滚动条
-    # 原来 background=PANEL2 和 trough=BG 几乎同色，滑块看不出来，
-    # 用户以为「没有滚动条 / 拖不动」。滑块抬亮一档，滑槽压暗，才有可辨识的对比。
-    st.configure("TScrollbar", background="#3c4658", troughcolor="#12161d",
-                 bordercolor="#12161d", lightcolor="#4a5568", darkcolor="#4a5568",
+    # 滚动条：滑块要比槽亮/深一档，否则看不出来
+    st.configure("TScrollbar", background=SCROLL_BG, troughcolor=SCROLL_TR,
+                 bordercolor=SCROLL_TR, lightcolor=SCROLL_LT, darkcolor=SCROLL_LT,
                  borderwidth=0, arrowcolor=MUTED, arrowsize=14, width=11)
     st.map("TScrollbar",
-           background=[("active", "#55617a"), ("pressed", ACCENT)],
+           background=[("active", SCROLL_HV), ("pressed", ACCENT)],
            arrowcolor=[("active", TEXT)])
 
     # 树

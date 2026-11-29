@@ -234,9 +234,31 @@ def main() -> int:
     if "--api" in argv:
         return cmd_api(allow_write="--api-write" in argv)
 
-    from rf.ui.app import App
-    app = App()
-    app.mainloop()
+    # --classic：完整功能界面（投喂/产物/报告/积木/补丁/代码终端/全自动化）
+    # 界面是 tkinter 做的，不如新界面精致，但功能一个不少。
+    if "--classic" in argv:
+        from rf.ui.app import App
+        app = App()
+        app.mainloop()
+        return 0
+
+    # Web UI：仅显式 --web 时启用（会起本地 HTTP 服务，留痕，不推荐）。
+    if "--web" in argv:
+        from rf.server.web_app import serve
+        port = 8765
+        for i, a in enumerate(argv):
+            if a in ("--port", "-p") and i + 1 < len(argv):
+                try:
+                    port = int(argv[i + 1])
+                except ValueError:
+                    pass
+        serve(port=port, open_browser="--no-open" not in argv)
+        return 0
+
+    # 默认：原生窗口新界面（pywebview + WebView2，零端口零网络）
+    # 目前接了 AI 工作台与工具面板；投喂/补丁/全自动化仍在 --classic 里。
+    from rf.ui.native import serve as native_serve
+    native_serve()
     return 0
 
 

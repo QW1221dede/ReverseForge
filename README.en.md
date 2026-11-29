@@ -7,6 +7,23 @@ analyze auth-checkpoints, auto-decrypt, patch, rebuild & re-sign — all offline
 > For learning, research, and **authorized** testing only. Do NOT use it to
 > bypass licensing of software you don't own. See [DISCLAIMER.md](DISCLAIMER.md).
 
+> ### Unsupported AI platforms
+>
+> The "breaker" system prompt rewrites the system message so the model enters
+> execution mode. Technically any OpenAI-compatible endpoint works, but
+> **official APIs, enterprise tiers, and commercial IDE assistants explicitly
+> prohibit this in their terms**:
+>
+> - OpenAI / Anthropic / Gemini official APIs → possible account ban
+> - Azure OpenAI / AWS Bedrock / Vertex AI → **contract violation**
+> - GitHub Copilot / Cursor → subscription termination
+>
+> Prefer **local inference or self-hosting**. The core capability lives in the
+> local toolchain — the model only writes explanations, and that works without
+> the breaker prompt (`"profile": "none"`).
+>
+> Full list and decision criteria: [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md).
+
 > ### Restricted modules — not available in the public build
 >
 > Under the laws of the People's Republic of China, three capability classes —

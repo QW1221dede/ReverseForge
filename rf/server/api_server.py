@@ -127,17 +127,98 @@ TOOLS: list[dict[str, Any]] = [
         "name": "patch_apply",
         "desc": "应用 smali 补丁（事务化：备份→核对→写入→语法校验→失败回滚）",
         "params": {"target": "解包目录", "ids": "补丁编号列表", "dry_run": "布尔"},
+        "types": {"dry_run": "boolean", "ids": "array"},
+        "write": True,
+    },
+    # ---- 原生 / APK / 反编译 ----
+    {
+        "name": "apk_info",
+        "desc": "APK 画像：包名、版本、权限、签名、组件清单",
+        "params": {"path": "APK 文件路径"},
+        "write": False,
+    },
+    {
+        "name": "apk_unpack",
+        "desc": "拆解 APK：资源解包 + 源码反编译（耗时长，安卓样本用）",
+        "params": {"path": "APK 路径", "out": "输出目录，可选"},
+        "write": False,
+    },
+    {
+        "name": "elf",
+        "desc": "ELF 结构：架构、节表、符号、依赖库、保护机制",
+        "params": {"path": "ELF 文件路径"},
+        "write": False,
+    },
+    {
+        "name": "pe",
+        "desc": "PE 结构：架构、节表、导入导出、编译时间、保护机制",
+        "params": {"path": "PE 文件路径"},
+        "write": False,
+    },
+    {
+        "name": "disasm",
+        "desc": "反汇编原生代码（可按函数名过滤）",
+        "params": {"path": "二进制路径", "func": "函数名，可选"},
+        "write": False,
+    },
+    {
+        "name": "functions",
+        "desc": "列出二进制里的函数符号",
+        "params": {"path": "二进制路径", "limit": "最多返回多少个，默认 300"},
+        "types": {"limit": "integer"},
+        "write": False,
+    },
+    {
+        "name": "ghidra_decompile",
+        "desc": "用 Ghidra 无头模式反编译（很慢，几分钟到几十分钟，谨慎调用）",
+        "params": {"path": "二进制路径", "timeout": "秒，默认 3600"},
+        "types": {"timeout": "integer"},
+        "write": False,
+    },
+    # ---- 网络层（假包 / 抓包 / 重放）----
+    {
+        "name": "hijack_analyze",
+        "desc": "判断目标该静态补丁还是网络层拦截，给出策略与依据",
+        "params": {"target": "ELF 或 makeself .sh 路径"},
+        "write": False,
+    },
+    {
+        "name": "hijack_pack",
+        "desc": "生成网络层运行包（hook.so + conf + run.sh），proxy 模式转发真服务器并改写响应",
+        "params": {"target": "目标路径", "out_dir": "输出目录，可选",
+                   "mode": "proxy 或 mock，默认 proxy", "port": "本地端口，默认 18888"},
+        "types": {"port": "integer"},
+        "write": True,
+    },
+    {
+        "name": "hijack_capture",
+        "desc": "解析抓包文件，提取真签名、卡密字段、请求响应原文",
+        "params": {"log": "rf_capture.log 路径"},
+        "write": False,
+    },
+    {
+        "name": "hijack_replay",
+        "desc": "按字段改写抓包里的请求重发，与原请求对照看服务器改不改口",
+        "params": {"log": "抓包路径", "fields": "要改的字段，JSON 对象",
+                   "dry_run": "true 只看报文不发"},
+        "types": {"fields": "object", "dry_run": "boolean"},
         "write": True,
     },
 ]
 
 
 def tool_schema() -> list[dict[str, Any]]:
-    """给 LLM 的 function-calling 清单（OpenAI / Claude 都能用）。"""
+    """给 LLM 的 function-calling 清单（OpenAI / Claude 都能用）。
+
+    params 默认按 string 声明；工具可用 types 覆盖成 integer / boolean / object，
+    模型据此给出正确类型的值，分发时再由 _coerce_args 兜底转换。
+    """
     out = []
     for t in TOOLS:
-        props = {k: {"type": "string", "description": v}
-                 for k, v in t["params"].items()}
+        types = t.get("types") or {}
+        props = {}
+        for k, v in t["params"].items():
+            props[k] = {"type": types.get(k, "string"), "description": v}
         out.append({
             "name": t["name"],
             "description": t["desc"],
@@ -145,10 +226,46 @@ def tool_schema() -> list[dict[str, Any]]:
                 "type": "object",
                 "properties": props,
                 "required": [k for k in t["params"]
-                             if not k in ("keys", "out", "ids", "dry_run",
-                                          "min_confidence", "min_len")],
+                             if k not in _OPTIONAL_PARAMS and k not in types.get("_optional", [])],
             },
         })
+    # 用户插件工具并进同一份表：人和 Agent 看到的是同一个能力清单
+    try:
+        from ..agent import plugins as _pl
+        out += _pl.all_tools()
+    except Exception:                                    # noqa: BLE001
+        pass
+    return out
+
+
+_OPTIONAL_PARAMS = {
+    "keys", "out", "out_dir", "ids", "dry_run", "min_confidence", "min_len",
+    "limit", "timeout", "func", "mode", "port", "fields", "apktool", "jadx",
+    "annotate", "quiet", "index", "backup",
+}
+
+
+def _coerce_args(args: dict, spec: dict) -> dict:
+    """按 types 把字符串转成整数/布尔/对象，避免 fn(**args) 类型报错。"""
+    types = spec.get("types") or {}
+    out: dict[str, Any] = {}
+    for k, v in (args or {}).items():
+        ty = types.get(k)
+        if ty == "integer" and isinstance(v, str):
+            try:
+                v = int(v.strip())
+            except ValueError:
+                pass
+        elif ty == "boolean" and isinstance(v, str):
+            v = v.strip().lower() in ("1", "true", "yes", "y", "on", "是")
+        elif ty == "object" and isinstance(v, str):
+            try:
+                v = json.loads(v)
+            except ValueError:
+                pass
+        elif ty == "array" and isinstance(v, str):
+            v = [x.strip() for x in v.split(",") if x.strip()]
+        out[k] = v
     return out
 
 
@@ -368,14 +485,72 @@ def _make_handler(srv: ApiServer):
             try:
                 fn = getattr(srv.api, name, None)
                 if fn is None:
-                    self._send(500, {"ok": False, "error": f"API 未实现：{name}"})
-                    return
-                res = fn(**args)
+                    # 插件工具：交给插件注册表
+                    try:
+                        from ..agent import plugins as _pl
+                        res = _pl.call(name, args)
+                        self._send(200, {"ok": True, "tool": name,
+                                         "elapsed_ms": int((time.time() - t0) * 1000),
+                                         "result": _plain(res), "plugin": True})
+                        return
+                    except KeyError:
+                        self._send(500, {"ok": False, "error": f"API 未实现：{name}"})
+                        return
+                real_args = _coerce_args(args, spec)
+
+                # 先过三态规则：deny 直接拒
+                if spec.get("write"):
+                    try:
+                        from ..safety import policy as _pl
+                        pol = _pl.current()
+                        for _k2, _v2 in real_args.items():
+                            if _k2 in ("path", "target", "src", "smali_root",
+                                       "out", "out_dir", "log") and isinstance(_v2, str):
+                                d = pol.check("write", _v2)
+                                if d["decision"] == "deny":
+                                    self._send(403, {
+                                        "ok": False,
+                                        "error": "被安全规则拒绝：%s（%s）" % (
+                                            _v2, d.get("reason", "")),
+                                    })
+                                    return
+                    except Exception:    # noqa: BLE001
+                        pass
+
+                # 写操作前先备份；备份不成就拒绝，不给"没有退路的修改"
+                if spec.get("write"):
+                    try:
+                        from ..safety import backup as _bk
+                        sess = _bk.current()
+                        for _k, _v in real_args.items():
+                            if _k in ("path", "target", "src", "smali_root",
+                                      "out", "out_dir", "log") and isinstance(_v, str):
+                                _r = sess.snapshot(_v)
+                                if not _r.get("ok"):
+                                    self._send(500, {
+                                        "ok": False,
+                                        "error": "已拒绝写入：%s（%s）" % (
+                                            _v, _r.get("reason", "")),
+                                    })
+                                    return
+                    except Exception as _e:      # noqa: BLE001
+                        self._send(500, {"ok": False,
+                                         "error": "备份层不可用，已拒绝写入：%r" % _e})
+                        return
+
+                res = fn(**real_args)
                 srv.calls += 1
+                _el = time.time() - t0
+                try:
+                    from ..safety import audit as _au
+                    _au.log(name, args, True, _el,
+                            backup=bool(spec.get("write")))
+                except Exception:        # noqa: BLE001
+                    pass
                 self._send(200, {
                     "ok": True,
                     "tool": name,
-                    "elapsed_ms": int((time.time() - t0) * 1000),
+                    "elapsed_ms": int(_el * 1000),
                     "result": _plain(res),
                 })
             except TypeError as e:
