@@ -51,6 +51,17 @@ LOG_ROOT: Path = USER_ROOT / "logs"                 # 运行日志
 SCRIPT_ROOT: Path = USER_ROOT / "scripts"           # 用户自定义脚本
 CONFIG_FILE: Path = USER_ROOT / "settings.json"     # 用户配置
 
+# 用户级「应用数据」根目录：长期记忆、会话、审计、备份、插件、自动化、
+# 模型 profile、类型插件都放这儿。
+#
+# 历史 bug：这些模块原先引用 config.APP_DIR —— 而 config 里从来没有这个
+# 属性，AttributeError 被各自 except 吞掉，全部落到 Path.home()/"ReverseForge"。
+# 结果数据和配置/settings.json 分居两个根目录（AppData\...\ReverseForge 与
+# C:\Users\<用户>\ReverseForge），备份与记忆看着像"丢了"。
+#
+# 现在统一到 USER_ROOT，与 settings.json 同根。
+DATA_ROOT: Path = USER_ROOT
+
 # 程序自带资源（打包后指向 sys._MEIPASS）
 def _app_root() -> Path:
     if getattr(sys, "frozen", False):

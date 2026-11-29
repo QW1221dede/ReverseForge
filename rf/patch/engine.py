@@ -751,7 +751,10 @@ def launch(package: str, wait: int = 5) -> dict:
     runner.run([adb, "logcat", "-c"], timeout=30)          # 只看这一次启动
     r = runner.run([adb, "shell", "monkey", "-p", package,
                     "-c", "android.intent.category.LAUNCHER", "1"], timeout=60)
-    out = (r.out or "") + (r.err or "")
+    # RunResult 没有 err 字段：runner 用 stderr=STDOUT 把两路合并进 out，
+    # 只有"起不来"这类异常才落在 error 上。原来写 r.err 会直接抛
+    # AttributeError，整个 launch() 一调就崩（改包后的启动验证全废）。
+    out = (r.out or "") + (r.error or "")
     if "No activities found" in out:
         res["msg"] = "这个包没有可启动的 launcher（可能是插件包/子包）"
         return res
