@@ -51,6 +51,51 @@ LOG_ROOT: Path = USER_ROOT / "logs"                 # 运行日志
 SCRIPT_ROOT: Path = USER_ROOT / "scripts"           # 用户自定义脚本
 CONFIG_FILE: Path = USER_ROOT / "settings.json"     # 用户配置
 
+# ---------------------------------------------------------------------------
+# 隔离库目录（vendored site-packages）
+#
+# 有些逆向库会和已有包抢名字，最典型的是 keystone-engine：
+# OpenStack 的 keystone（身份认证）先占了 site-packages/keystone/，
+# pip 再装 keystone-engine 时核心文件 keystone.dll 写不进去，
+# __init__.py 变成 0 字节 —— import 成功但啥都没有。
+#
+# 解法：把这类库装到独立目录，运行时把这个目录插到 sys.path 最前面，
+# 不动用户环境里的任何包，也不需要卸载谁。
+# ---------------------------------------------------------------------------
+_VENDOR_SITE_DIRS: tuple[Path, ...] = (
+    Path(r"E:\Tools\Python312\site-rf"),
+    USER_ROOT / "site-rf",
+)
+
+
+def vendor_site_dirs() -> list[Path]:
+    """返回存在的隔离库目录（按优先级排列）。"""
+    out: list[Path] = []
+    for d in _VENDOR_SITE_DIRS:
+        try:
+            if d.is_dir() and d not in out:
+                out.append(d)
+        except OSError:
+            pass
+    return out
+
+
+def ensure_site_paths() -> list[str]:
+    """
+    把隔离库目录插到 sys.path 最前面，返回实际插入的路径。
+
+    必须在任何逆向库被 import 之前调用。
+    """
+    import sys as _sys
+    added: list[str] = []
+    for d in vendor_site_dirs():
+        s = str(d)
+        if s not in _sys.path:
+            _sys.path.insert(0, s)
+            added.append(s)
+    return added
+
+
 # 用户级「应用数据」根目录：长期记忆、会话、审计、备份、插件、自动化、
 # 模型 profile、类型插件都放这儿。
 #
@@ -393,6 +438,203 @@ def find_apksigner() -> Path | None:
         cands += sorted(Path(sdk).glob("build-tools/*/apksigner.bat"), reverse=True)
         cands += sorted(Path(sdk).glob("build-tools/*/lib/apksigner.jar"), reverse=True)
     return _first_existing(cands)
+
+
+# ---------------------------------------------------------------------------
+# 通用多源探测器 —— 逆向生态的工具散落在各种地方：
+#   vendor 目录 / 工具链根 / PATH / Python 包 / 程序安装目录 / 用户工具目录。
+# 与其给每个工具写一个 find_xxx（三十多个必然漏），不如用统一策略。
+# ---------------------------------------------------------------------------
+
+# 已知的程序安装位置（Windows）
+_PROGRAM_DIRS: tuple[Path, ...] = (
+    Path(r"C:\Program Files"),
+    Path(r"C:\Program Files (x86)"),
+    Path(r"C:\ProgramData\chocolatey\bin"),
+    Path(r"C:\ProgramData\chocolatey\lib"),
+)
+
+# 用户自装工具的常见落点
+_USER_TOOL_DIRS: tuple[Path, ...] = (
+    Path.home() / "scoop" / "shims",
+    Path.home() / ".local" / "bin",
+    Path.home() / "AppData" / "Local" / "Programs",
+    Path.home() / "AppData" / "Roaming" / "npm",
+)
+
+
+def _iter_program_dirs() -> "list[Path]":
+    out: list[Path] = []
+    for base in _PROGRAM_DIRS:
+        if not base.is_dir():
+            continue
+        try:
+            for child in base.iterdir():
+                if child.is_dir():
+                    out.append(child)
+        except OSError:
+            pass
+    return out
+
+
+def find_tool_by_cmd(cmd: str,
+                     extra_names: tuple[str, ...] = (),
+                     search_dirs: bool = True) -> Path | None:
+    """
+    按命令名找一个可执行文件，多源探测：
+
+      1. vendor / 工具链根下的同名文件（含 .exe/.bat/.cmd/无扩展）
+      2. PATH
+      3. 常见程序安装目录（Program Files 等）下的同名文件
+      4. 用户工具目录（scoop / pipx / npm）
+      5. 额外别名（extra_names）
+
+    cmd 形如 "frida" 时会依次尝试 frida.exe / frida.bat / frida.cmd / frida。
+    """
+    if not cmd:
+        return None
+    names: list[str] = []
+    for base in (cmd,) + extra_names:
+        base = base.strip()
+        if not base:
+            continue
+        if Path(base).suffix:                 # 已经带扩展名（analyzeHeadless.bat）
+            names.append(base)
+        else:
+            names += [base + ".exe", base + ".bat", base + ".cmd", base]
+
+    # 1) vendor / 工具链根
+    cands: list[Path] = []
+    for n in names:
+        cands += _vendor_sub(n)
+        for r in TOOLCHAIN_ROOTS:
+            cands.append(r / n)
+            cands.append(r / "bin" / n)
+            cands.append(r / "tools" / n)
+            # 版本目录形态：ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless.bat
+            cands.append(r / "support" / n)
+            cands.append(r / "bin" / "support" / n)
+    hit = _first_existing(cands)
+    if hit:
+        return hit
+
+    # 1b) 工具链根下的嵌套版本目录形态：
+    #     ghidra/ghidra_12.2_PUBLIC/support/analyzeHeadless.bat
+    #     rizin/rizin-win-installer-vs2019_static-64/bin/rz-bin.exe
+    for r in TOOLCHAIN_ROOTS:
+        try:
+            subdirs = [d for d in r.iterdir() if d.is_dir()]
+        except OSError:
+            continue
+        # 一层子目录（如 ghidra/）
+        for d in subdirs:
+            for n in names:
+                for rel in ((n,), ("support", n), ("bin", n), ("bin", "support", n),
+                            ("libexec", n), ("cmd", n)):
+                    cands.append(d.joinpath(*rel))
+        # 两层子目录（如 ghidra/ghidra_12.2_PUBLIC/）
+        for d in subdirs:
+            try:
+                subs2 = [x for x in d.iterdir() if x.is_dir()]
+            except OSError:
+                continue
+            for d2 in subs2:
+                for n in names:
+                    for rel in ((n,), ("support", n), ("bin", n), ("bin", "support", n),
+                                ("libexec", n), ("cmd", n)):
+                        cands.append(d2.joinpath(*rel))
+        hit = _first_existing(cands)
+        if hit:
+            return hit
+
+    # 2) PATH
+    for n in names:
+        w = shutil.which(n)
+        if w:
+            return Path(w)
+    for n in names:
+        w = shutil.which(n.replace(".exe", "").replace(".bat", "").replace(".cmd", ""))
+        if w:
+            return Path(w)
+
+    if not search_dirs:
+        return None
+
+    # 3) 程序安装目录（只看一层，避免全盘扫）
+    cands = []
+    for d in _iter_program_dirs():
+        for n in names:
+            cands.append(d / n)
+            cands.append(d / "bin" / n)
+            cands.append(d / "support" / n)
+    hit = _first_existing(cands)
+    if hit:
+        return hit
+
+    # 4) 用户工具目录
+    cands = []
+    for d in _USER_TOOL_DIRS:
+        for n in names:
+            cands.append(d / n)
+    return _first_existing(cands)
+
+
+def find_tool_by_pymod(mod: str) -> str | None:
+    """
+    探测一个 Python 模块是否可用，返回版本串（拿不到就返回 "present"）。
+
+    只用 importlib.util.find_spec —— 不真正 import。
+    真正 import 一次 angr / lief 要好几秒，探测阶段不能这么干。
+    """
+    if not mod:
+        return None
+    try:
+        import importlib.util as _u
+        spec = _u.find_spec(mod)
+    except (ImportError, ValueError, ModuleNotFoundError):
+        return None
+    except Exception:                            # noqa: BLE001
+        return None
+    if spec is None:
+        return None
+    # 能拿到版本就拿，拿不到也不影响判断
+    try:
+        import importlib.metadata as _md
+        dist = {"capstone": "capstone", "unicorn": "unicorn",
+                "keystone": "keystone-engine", "lief": "lief",
+                "pefile": "pefile", "angr": "angr", "yara": "yara-python",
+                "androguard": "androguard", "qiling": "qiling",
+                "scapy": "scapy", "miasm": "miasm", "apkid": "apkid",
+                "ssdeep": "ssdeep", "ghidriff": "ghidriff"}.get(mod, mod)
+        return _md.version(dist) or "present"
+    except Exception:                            # noqa: BLE001
+        return "present"
+
+
+def find_rizin_family() -> dict[str, Path]:
+    """
+    一次定位 rizin 全家桶（rizin / rz-bin / rz-asm / rz-hash / rz-diff ...）。
+
+    这些是同一套安装里的兄弟程序，找到一个就能推出其余的位置。
+    """
+    out: dict[str, Path] = {}
+    main = find_tool_by_cmd("rizin")
+    if main:
+        sib = main.parent
+        for tool in ("rizin", "rz-bin", "rz-asm", "rz-ax", "rz-hash",
+                     "rz-diff", "rz-find", "rz-run", "rz-sign", "rz-gg"):
+            for ext in (".exe", ".bat", ".cmd", ""):
+                p = sib / (tool + ext)
+                if p.exists():
+                    out[tool] = p
+                    break
+    # 兜底：单独再找一遍缺失的
+    for tool in ("rz-bin", "rz-asm", "rz-ax", "rz-hash", "rz-diff", "rz-find"):
+        if tool not in out:
+            p = find_tool_by_cmd(tool)
+            if p:
+                out[tool] = p
+    return out
 
 
 def python_exe() -> str:

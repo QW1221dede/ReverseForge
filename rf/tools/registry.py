@@ -330,6 +330,179 @@ class Registry:
                 internal=True, caps=caps, version_args=[],
             ))
 
+        # ---------- 生态工具（百家之长）----------
+        # 这一组是「同类多方案」的工具：rizin 全家桶、Ghidra 家族、
+        # 以及社区主流的动态分析 / 符号执行 / 识别类工具。
+        # 探测统一走 config.find_tool_by_cmd（多源：vendor → PATH →
+        # Program Files → scoop/pipx/npm），不必为每个工具写一个 find_xxx。
+        rzfam = config.find_rizin_family()
+
+        rz_asm = rzfam.get("rz-asm")
+        add(Tool(
+            id="rz-asm", name="rz-asm", category="native",
+            desc="汇编/反汇编：跨架构文本↔机器码双向转换",
+            path=rz_asm, prefix=[str(rz_asm)] if rz_asm else [],
+            version_args=["-v"], caps=["assemble", "disasm", "encode"],
+        ))
+
+        rz_hash = rzfam.get("rz-hash")
+        add(Tool(
+            id="rz-hash", name="rz-hash", category="native",
+            desc="哈希与指纹：多算法哈希 + 块哈希（近似样本比对）",
+            path=rz_hash, prefix=[str(rz_hash)] if rz_hash else [],
+            version_args=["-v"], caps=["hash", "fuzzy", "ssdeep", "entropy"],
+        ))
+
+        rz_diff = rzfam.get("rz-diff")
+        add(Tool(
+            id="rz-diff", name="rz-diff", category="native",
+            desc="二进制差分：函数级对比两个版本，定位改动",
+            path=rz_diff, prefix=[str(rz_diff)] if rz_diff else [],
+            version_args=["-v"], caps=["diff", "bindiff", "patchdiff"],
+        ))
+
+        rz_ax = rzfam.get("rz-ax")
+        add(Tool(
+            id="rz-ax", name="rz-ax", category="native",
+            desc="地址换算：虚拟地址↔文件偏移↔节区，定位补丁点",
+            path=rz_ax, prefix=[str(rz_ax)] if rz_ax else [],
+            version_args=["-v"], caps=["vaddr", "offset", "section"],
+        ))
+
+        rz_find = rzfam.get("rz-find")
+        add(Tool(
+            id="rz-find", name="rz-find", category="native",
+            desc="字节模式搜索：在二进制里找魔数、密钥、特征序列",
+            path=rz_find, prefix=[str(rz_find)] if rz_find else [],
+            version_args=["-v"], caps=["search", "magic", "pattern"],
+        ))
+
+        # ---- 动态分析 ----
+        frida = config.find_tool_by_cmd("frida")
+        add(Tool(
+            id="frida", name="Frida", category="dynamic",
+            desc="动态插桩：Hook 函数、改参数返回值、追踪调用链",
+            path=frida, prefix=[str(frida)] if frida else [],
+            version_args=["--version"], caps=["hook", "trace", "spawn", "gadget"],
+        ))
+
+        objection = config.find_tool_by_cmd("objection")
+        add(Tool(
+            id="objection", name="Objection", category="dynamic",
+            desc="Frida 增强层：免脚本探索运行时对象、绕过常见检测",
+            path=objection, prefix=[str(objection)] if objection else [],
+            version_args=["--version"], caps=["runtime", "explore", "bypass", "sslpinning"],
+        ))
+
+        # ---- 符号执行 / 仿真（Python 包）----
+        for tid, tname, tdesc, pymod, caps in (
+            ("angr", "angr", "符号执行：符号化输入自动求解校验条件、CFG 恢复、自动 ROP",
+             "angr", ["symexec", "cfg", "rop", "taint"]),
+            ("unicorn", "Unicorn", "CPU 仿真：沙箱内执行指令，用于验证补丁与算法求值",
+             "unicorn", ["emulate", "execute", "hook"]),
+            ("capstone", "Capstone", "反汇编库：多架构指令细节，自建分析管道的地基",
+             "capstone", ["disasm", "detail"]),
+            ("keystone", "Keystone", "汇编器：多架构代码生成，常与 Unicorn 组成回路",
+             "keystone", ["assemble", "encode"]),
+        ):
+            ver = config.find_tool_by_pymod(pymod)
+            add(Tool(
+                id=tid, name=tname, category="dynamic" if tid in ("angr", "unicorn") else "native",
+                desc=tdesc, path=None, prefix=[], version_args=[],
+                caps=caps, internal=False,
+            ))
+            # Python 包型工具：把版本写进 path 字段不合适，改为标记已装
+            if ver:
+                self.tools[tid]._version = f"python:{ver}"
+                self.tools[tid]._checked = True
+                self.tools[tid].path = Path(sys.executable)
+                self.tools[tid].prefix = []
+
+        # ---- 识别 / 检测 ----
+        diec = config.find_tool_by_cmd("diec")
+        add(Tool(
+            id="diec", name="Detect It Easy (CLI)", category="native",
+            desc="文件类型识别：40+ 格式 + 编译器 + 壳指纹，签名库可自定义",
+            path=diec, prefix=[str(diec)] if diec else [],
+            version_args=[], caps=["fmtid", "packer", "compiler", "signature"],
+        ))
+
+        capa = config.find_tool_by_cmd("capa")
+        add(Tool(
+            id="capa", name="capa", category="native",
+            desc="能力识别：890+ 规则识别程序能做什么，并映射 MITRE ATT&CK",
+            path=capa, prefix=[str(capa)] if capa else [],
+            version_args=["--version"], caps=["caps", "attack", "capability"],
+        ))
+
+        floss = config.find_tool_by_cmd("floss")
+        add(Tool(
+            id="floss", name="FLOSS", category="native",
+            desc="字符串提取：还原混淆栈上的字符串，还能跟出解密调用",
+            path=floss, prefix=[str(floss)] if floss else [],
+            version_args=["--version"], caps=["strings", "deobf", "decoded"],
+        ))
+
+        yara_ver = config.find_tool_by_pymod("yara")
+        add(Tool(
+            id="yara", name="YARA", category="native",
+            desc="字节模式匹配：通用规则引擎，规则生态庞大",
+            path=None, prefix=[], version_args=[],
+            caps=["match", "signature", "rule"],
+        ))
+        if yara_ver:
+            self.tools["yara"]._version = f"python:{yara_ver}"
+            self.tools["yara"]._checked = True
+            self.tools["yara"].path = Path(sys.executable)
+            self.tools["yara"].prefix = []
+
+        # ---- 格式深度解析 ----
+        for tid, tname, tdesc, pymod, caps in (
+            ("lief", "LIEF", "ELF/PE/Mach-O 通用解析与结构化修改，签名字段齐全",
+             "lief", ["elf", "pe", "macho", "patch", "sign"]),
+            ("pefile", "pefile", "纯 Python PE 解析：导入表、资源、异常表",
+             "pefile", ["pe", "imports", "resources"]),
+            ("pyelftools", "pyelftools", "纯 Python ELF 解析：调试信息与重定位",
+             "elftools", ["elf", "symbols", "reloc"]),
+            ("androguard", "Androguard", "纯 Python DEX/APK 分析库，可脚本化查询",
+             "androguard", ["dex", "apk", "manifest", "permissions"]),
+            ("apkid", "APKiD", "加固/壳/编译器指纹识别",
+             "apkid", ["packer", "harden", "compiler"]),
+        ):
+            ver = config.find_tool_by_pymod(pymod)
+            add(Tool(
+                id=tid, name=tname, category="native",
+                desc=tdesc, path=None, prefix=[], version_args=[],
+                caps=caps,
+            ))
+            if ver:
+                self.tools[tid]._version = f"python:{ver}"
+                self.tools[tid]._checked = True
+                self.tools[tid].path = Path(sys.executable)
+                self.tools[tid].prefix = []
+
+        # ---- 网络 ----
+        mitm = config.find_tool_by_cmd("mitmproxy")
+        add(Tool(
+            id="mitmproxy", name="mitmproxy", category="net",
+            desc="脚本化 TLS 中间人代理，可写 Python 插件改包",
+            path=mitm, prefix=[str(mitm)] if mitm else [],
+            version_args=["--version"], caps=["traffic", "intercept", "tls"],
+        ))
+
+        scapy_ver = config.find_tool_by_pymod("scapy")
+        add(Tool(
+            id="scapy", name="Scapy", category="net",
+            desc="纯 Python 报文构造与嗅探，用于自定义协议重建",
+            path=None, prefix=[], version_args=[],
+            caps=["packet", "craft", "sniff"],
+        ))
+        if scapy_ver:
+            self.tools["scapy"]._version = f"python:{scapy_ver}"
+            self.tools["scapy"]._checked = True
+            self.tools["scapy"].path = Path(sys.executable)
+            self.tools["scapy"].prefix = []
+
         self._built = True
         return self
 

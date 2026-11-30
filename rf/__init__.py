@@ -16,7 +16,7 @@ ReverseForge · 逆锻台
 
 from __future__ import annotations
 
-__version__ = "1.0.5"
+__version__ = "1.1.0"
 __all__ = ["config", "tools", "registry", "runner"]
 
 from . import config                       # noqa: E402
@@ -25,6 +25,9 @@ from .tools.registry import registry, REGISTRY   # noqa: E402
 
 
 def bootstrap() -> None:
-    """进程启动时调用一次：建目录、探工具。"""
+    """进程启动时调用一次：建目录、注入隔离库路径、探工具。"""
     config.ensure_dirs()
+    # 隔离库目录必须最先插进 sys.path —— 否则 keystone-engine 这类
+    # 与系统包抢名字的库会被同名包顶掉，import 成功但功能是空的。
+    config.ensure_site_paths()
     REGISTRY.build()

@@ -174,6 +174,102 @@ class Api:
                         f"{d['id']:<10} {d['version'][:40]:<42} {d['path']}")
         return "\n".join(rows)
 
+    # =================== 能力矩阵（百家之长）===================
+    def capabilities(self) -> dict:
+        """
+        全栈能力覆盖度：每项能力能用吗、缺哪一环、有哪几套方案。
+        这是「我要干什么」视角，tools() 是「工具叫什么」视角。
+        """
+        from .tools import capabilities as caps
+        return caps.coverage_report()
+
+    def capability(self, cap_id: str) -> dict:
+        """单项能力的方案清单与缺口。"""
+        from .tools import capabilities as caps
+        cap = caps.catalog.capability(cap_id)
+        if not cap:
+            raise RfError(f"未知能力：{cap_id}")
+        return {
+            "id": cap.id,
+            "name": cap.name,
+            "desc": cap.desc,
+            "stage": cap.stage,
+            "core": list(cap.core),
+            "ready": caps.capability_ready(cap_id),
+            "solutions": caps.plans_for(cap_id),
+            "missing": caps.missing_links(cap_id),
+        }
+
+    def cap_matrix(self) -> list[dict]:
+        """完整矩阵（能力 × 方案 × 可用状态），界面表格用。"""
+        from .tools import capabilities as caps
+        return caps.full_matrix()
+
+    def cap_stages(self) -> dict:
+        """按分析阶段（静态/动态/写入/侦察）汇总覆盖情况。"""
+        from .tools import capabilities as caps
+        return caps.stage_coverage()
+
+    def cap_tool(self, cap_id: str, prefer: str = "") -> dict:
+        """
+        为一项能力挑一个可执行的方案，返回调用前缀。
+
+        prefer 指定方案 id（如 "ghidra"）时优先用它；
+        否则按「内置 > Python 包 > 外部程序」自动选。
+        """
+        from .tools import capabilities as caps
+        sol = caps.pick(cap_id, prefer or None)
+        if not sol:
+            miss = caps.missing_links(cap_id)
+            hint = ("；缺：" + "、".join(m["name"] for m in miss)) if miss else ""
+            raise RfError(f"能力 {cap_id} 当前无可用方案{hint}")
+        return {"id": sol.id, "name": sol.name, "probe": sol.probe,
+                "cmd": sol.cmd, "pymod": sol.pymod, "note": sol.note,
+                "origin": sol.origin, "license": sol.license}
+
+    def cap_refresh(self) -> dict:
+        """清探测缓存重新探测（用户刚装完工具时用）。"""
+        from .tools import capabilities as caps
+        caps.refresh()
+        return self.capabilities()
+
+    def cap_install_hint(self, cap_id: str) -> list[dict]:
+        """这项能力还缺什么、怎么装（含许可提示）。"""
+        from .tools import capabilities as caps
+        return caps.missing_links(cap_id)
+
+    def cap_exec(self, cap: str, target: str | Path | None = None,
+                 prefer: str = "", out_dir: str | Path | None = None,
+                 args: list[str] | None = None,
+                 timeout: float = 900) -> dict:
+        """
+        按能力真正执行一次分析。
+
+        与 cap_tool 的区别：cap_tool 只回答「用哪个工具」，
+        cap_exec 会真的跑起来并返回结果。
+
+        cap_exec("decompile", target="libfoo.so")
+        → 自动挑 ghidra / rizin → 执行 → 返回伪代码或反汇编文本
+        """
+        from .tools import exec as capexec
+        res = capexec.cap_exec(cap, target=target, prefer=prefer,
+                               out_dir=out_dir, args=args, timeout=timeout,
+                               echo=False)
+        self.log(res.brief())
+        if not res.ok and res.error:
+            self.log("  " + res.error[:400])
+        return {
+            "cap": res.cap,
+            "ok": res.ok,
+            "tool": res.tool,
+            "tool_note": res.tool_note,
+            "data": res.data,
+            "out": res.out[:20000],
+            "rc": res.rc,
+            "error": res.error,
+            "missing": res.missing,
+        }
+
     # =================== 命令执行 ===================
     def run(self, cmd: Iterable[str | Path], cwd: str | Path | None = None,
             timeout: float | None = 600, check: bool = False,
