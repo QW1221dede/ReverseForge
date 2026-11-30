@@ -314,7 +314,7 @@ class Bridge:
                 self._get_api(),
                 budget=_budget,
                 deep_think=bool(p.get("deep", _ag.get("deep_think", True))),
-                force_chinese=bool(p.get("chinese", True)),
+                force_chinese=_cfg2.want_chinese(p.get("chinese")),
                 parallel=bool(p.get("parallel", _ag.get("parallel", True))),
                 max_steps=int(p.get("max_steps") or _ag.get("max_steps") or 30),
                 allow_write=bool(p.get("allow_write", False)),

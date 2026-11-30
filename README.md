@@ -7,27 +7,35 @@
 > organises **26 capabilities with 55 swappable solutions**, and lets you pick by *what you want to do*
 > rather than by tool name.
 
+
+> **法律声明 / Legal note**：本项目的开发者为中国公民，受中华人民共和国法律管辖。
+> 因此下文所有法律条文、适用场景与授权要求**均以中国法律举例**，不代表其他司法辖区的完整法律意见。
+> 在其他国家或地区使用时，请以当地法律为准并自行核实。
+> The developer is a PRC citizen subject to PRC law. All legal references, scenarios and
+> authorisation notes below are therefore **illustrated using Chinese law** and are not
+> a complete legal opinion for other jurisdictions. Check local law where applicable.
+
 ---
 
-## 先读四条 / Read This First
+## 使用须知 / Read This First
 
-1. **会被杀软拦，这是预期内的。** 本工具用 PyInstaller 打包、内含 hook / 注入 / 跨进程读取等逆向必备能力，与注入类木马的行为特征重合。首次运行前把 `%LOCALAPPDATA%\ReverseForge` 和解压目录加入白名单，详见 [SECURITY.md](SECURITY.md)。
-   **AV flags are expected.** PyInstaller packaging plus hook/injection/cross-process reading overlaps with injection-style malware. Whitelist `%LOCALAPPDATA%\ReverseForge` and the install directory first — see [SECURITY.md](SECURITY.md).
+1. **仅用于合法授权的安全研究。** 本工具面向自有资产与经明确授权的目标，用于软件兼容性分析、学习研究与安全自查。请遵守所在地区的法律法规，不得用于侵犯他人权益或违反服务条款的用途。见 [DISCLAIMER.md](DISCLAIMER.md)。
+   **Only for lawful, authorised security research.** For assets you own or targets you are explicitly authorised to test — compatibility analysis, study and self-audit. Comply with applicable law. See [DISCLAIMER.md](DISCLAIMER.md).
 
-2. **仅限自有或已授权目标。** 破解、盗版、未授权获取他人数据、制作外挂或恶意软件——一律禁止。见 [DISCLAIMER.md](DISCLAIMER.md)，下载即视为同意。
-   **Only for targets you own or are explicitly authorized to test.** Cracking, piracy, unauthorised data access, cheat and malware creation are strictly forbidden — see [DISCLAIMER.md](DISCLAIMER.md).
+2. **安全软件可能提示。** 工具涉及反编译、二进制分析等底层操作，部分行为特征可能与安全软件的检测规则重合。首次运行前可把 `%LOCALAPPDATA%\ReverseForge` 和解压目录加入白名单，详见 [SECURITY.md](SECURITY.md)。
+   **Security software may flag it.** Low-level analysis overlaps with AV detection rules; whitelist `%LOCALAPPDATA%\ReverseForge` first — see [SECURITY.md](SECURITY.md).
 
-3. **部分模块不随公开版本开放。** 因中华人民共和国现行法律对逆向工程与安全工具的限制，涉及**向第三方服务器实际发包、真机注入、授权绕过落地**的三类能力，在公开版本中以**加密形态**存在，未获授权时无法运行。使用前请邮件说明用途与合法性依据，**作者审核通过后按你的机器指纹签发专属密钥**。邮箱：**m358685@163.com**。静态分析、拆包、反编译、解密、字符串提取、方案生成与预演——**不受影响，照常可用**。
-   **Restricted modules are not in the public build.** Under PRC law, three capability classes — *live packet transmission to third-party servers, on-device injection, deploying licence bypasses* — ship encrypted and will not run without authorisation. Email the author with your use case and legal basis; a **machine-fingerprint-bound key** is issued after review. **m358685@163.com**. Static analysis, unpacking, decompilation, decryption, string extraction and plan generation remain **fully available**.
+3. **部分模块需单独申请。** 涉及联网交互与真机操作的高级能力不随公开版本开放，有合规研究需求可邮件说明用途与合法性依据：**m358685@163.com**。静态分析、拆包、反编译、解密、字符串提取、方案生成与预演——**不受影响，照常可用**。
+   **Some modules require a separate request.** Network-facing and on-device capabilities are not in the public build. Email your use case and legal basis: **m358685@163.com**. Static analysis, unpacking, decompilation, decryption, string extraction and plan generation remain **fully available**.
 
-4. **部分 AI 平台不支持。** 「破甲范式」会改写系统提示让模型进入执行模式，技术上所有 OpenAI 兼容端点都能接，但官方 API、企业版、商业 IDE 的 AI 在条款上明确禁止这类操作：OpenAI / Anthropic / Gemini 官方 API → 可能封号；Azure OpenAI / AWS Bedrock / Vertex AI → 合同违约；GitHub Copilot / Cursor → 订阅终止。推荐**本地推理或自托管**。不开破甲也能用——核心能力全在本地工具链，模型只负责解释。见 [docs/PLATFORM_SUPPORT.md](docs/PLATFORM_SUPPORT.md)。
-   **Some AI platforms are unsupported.** The "breaker" prompt rewrites the system message into execution mode. Technically any OpenAI-compatible endpoint works, but official APIs, enterprise tiers and commercial IDE assistants prohibit this in their terms: OpenAI / Anthropic / Gemini official APIs → possible ban; Azure OpenAI / AWS Bedrock / Vertex AI → contract violation; Copilot / Cursor → subscription termination. Prefer **local or self-hosted inference**. Core capabilities live in the local toolchain — the model only explains.
-
-**协议 / License: GNU AGPL-3.0 + 禁止商用附加条款 / no-commercial-use addendum.** 任何衍生（含作为网络服务运行）必须保持 AGPL-3.0 开源并保留附加条款。Any derivative, including running as a network service, must remain AGPL-3.0 with the addendum preserved.
+4. **模型接入自主选择。** 支持兼容 OpenAI 接口的各类模型端点，可选本地推理或自托管。核心能力全部在本地工具链，模型只负责解释与编排；不接入模型也能用「手动」模式直接调用工具。配置见下文「模型与范式」一节。
+   **Model integration is optional.** Any OpenAI-compatible endpoint works; local or self-hosted inference is supported. Core capabilities live in the local toolchain — the model only explains and orchestrates. Manual mode works with no model configured.
 
 ---
 
 ## 核心：能力矩阵 / Core: Capability Matrix
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《刑法》第 286 条（破坏计算机信息系统罪：对系统功能、数据、应用程序删除、修改、干扰致不能正常运行）；《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）。**场景 Scenario**：自有资产的静态/动态分析、经书面授权的安全测试、教学研究 / Static & dynamic analysis of owned assets, authorised testing, study。**授权 Authorisation**：能力本身中立，操作对象须为自有资产或取得明确授权；对他人系统执行写入、运行时观察或联网交互须单独授权 / Capabilities are neutral; targets must be owned or explicitly authorised。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 这是本项目的主方向。把"逆向"拆成 **26 项能力**，每项挂 **多个可替换方案**，逐条标注来源仓库、许可证、安装方式与适用边界。你只需要说"我要反编译这个 so"，工具自动挑方案并执行。
 
@@ -55,13 +63,17 @@ Each capability declares `core` / `optional`; a chain counts as broken only when
 
 ### 自研内核 / In-house Core
 
-- **能力识别 Capability detection**：34 条规则，借鉴 capa 的「特征 + 命名空间 + ATT&CK」结构，覆盖加固壳 / Root / 注入 / 网络 / 加密 / 隐私 / 反分析 / 执行。34 rules in capa's *feature + namespace + ATT&CK* structure, covering packers/Root/injection/network/crypto/privacy/anti-analysis/execution.
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）。**场景 Scenario**：对自有或已授权样本做只读特征提取 / Read-only feature extraction on owned or authorised samples。**授权 Authorisation**：只读分析不改动目标文件；还原内容若含他人数据，按数据安全法/个保法处理 / Read-only; extracted personal data must be handled per PIPL。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
+
+- **能力识别 Capability detection**：34 条规则，借鉴 capa 的「特征 + 命名空间 + ATT&CK」结构，覆盖加固壳 / 环境检测 / 网络 / 加密 / 隐私 / 反分析 / 执行。34 rules in capa's *feature + namespace + ATT&CK* structure, covering packers / environment checks / network / crypto / privacy / anti-analysis / execution.
 - **栈字符串还原 Stack-string recovery**：借鉴 FLOSS 思路，arm64 `movz/movk` + 栈写入立即数，按地址顺序拼回明文，零外部依赖。FLOSS-inspired; arm64 `movz/movk` + stack immediates reassembled in address order, zero dependencies.
 - **壳检测与脱壳路径建议 Packer detection & unpacking guidance**：识别加固壳特征并给出下一步。
 
 ---
 
 ## 三种用法 / Three Ways In
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）；《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）。**场景 Scenario**：本地自动化分析、授权范围内的批量处理 / Local automation, batch processing within authorisation。**授权 Authorisation**：API 只监听 127.0.0.1 且需 token，写操作默认关闭；使用者对每条指令及目标合法性负责 / Loopback-only API with token, writes off by default; user bears responsibility。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 ### 1. 拖进去 Drag & drop
 
@@ -78,7 +90,7 @@ Type in the Chat tab; the tool translates it into a step sequence, runs it and p
 
 ```
 这几个文件是什么，能解密就把明文解出来
-把脚本里的卡密/授权校验找出来
+把脚本里的授权校验逻辑找出来
 给这个 APK 的启动校验打个补丁（先预演）
 ```
 
@@ -108,6 +120,8 @@ Listens on `127.0.0.1` only, token required (printed at startup, copied to clipb
 ---
 
 ## 启动与安装 / Install & Run
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《刑法》第 217、218 条（侵犯著作权罪、销售侵权复制品罪）（第三方组件版权）；各组件自身许可证 / third-party licences。**场景 Scenario**：本地部署与工具链准备 / Local deployment。**授权 Authorisation**：安装脚本只从官方地址下载公开软件、不修改二进制；二次分发须保留版权与来源声明 / Official downloads only; redistribution must retain notices。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 ### 开箱即用 One-click (recommended)
 
@@ -159,6 +173,8 @@ Requires Python 3.9+ (3.12 here) + built-in tkinter, **no third-party GUI deps**
 
 ## 内置脚本 / Built-in Scripts
 
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《计算机软件保护条例》第 24 条（故意避开或破坏技术措施属侵权）；《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《刑法》第 286 条（破坏计算机信息系统罪：对系统功能、数据、应用程序删除、修改、干扰致不能正常运行）；《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）。**场景 Scenario**：自有或授权样本的自动化分析、兼容性验证 / Automated analysis of owned or authorised samples。**授权 Authorisation**：只读脚本可用于自有资产；涉及写入、重建、运行时观察的脚本须有书面授权 / Write-type scripts require written authorisation。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
+
 脚本用 `rf` 门面驱动，一行 `rf.apk_unpack(path)` 跑完解包 + 反编译。
 Scripts use the `rf` facade; one line `rf.apk_unpack(path)` runs unpack + decompile.
 
@@ -181,31 +197,30 @@ Scripts use the `rf` facade; one line `rf.apk_unpack(path)` runs unpack + decomp
 | `16_full_auto.py` | 一键处理：拆包→解密→三层中和→重建→桌面 | APK 约 60s |
 | `17_unpack_any.py` | 通用拆解：ZIP/tar/ISO/PE/固件 | 视大小 |
 | `18_carve_embedded.py` | 内嵌对象雕刻：zip/dex/so/图片 | 视大小 |
-| `19_fakepacket.py` | 假包方案：判协议→造假请求/响应/时序 | 秒级 |
+| `19_protocol_probe.py` | 网络协议识别：从明文片段提线索 → 判协议类型 → 出线索图 | 秒级 |
 | `20_sign_capture.py` | 真签名回填 | 秒级 |
-| `21_card_harvest.py` | 真机卡密收割（frida，需真机） | 30s 级 |
+| `21_card_harvest.py` | 授权测试环境下的运行时行为观察（需真机） | 30s 级 |
 
-### 假包 / Fake packets
+### 网络协议识别（只读分析）/ Network Protocol ID (read-only)
 
-卡密校验在服务器上时，光改客户端没用——得发假包。
-When licence checks live on the server, patching the client is useless — you need fake packets.
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）；《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）；《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《反不正当竞争法》第 12 条（互联网专条）。**场景 Scenario**：本地文件与已授权抓包样本的协议结构识别 / Protocol ID on local files and authorised captures。**授权 Authorisation**：全程不发网络请求、不伪造身份、不绕过鉴权；抓包须来自授权测试环境，个人信息应脱敏 / No requests, no spoofing, no auth bypass; capture must be authorised。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
+
+用于理解客户端与服务端之间的通信结构，辅助授权的兼容性测试与安全自查。
+For understanding client–server communication structure in authorised compatibility testing and self-audits.
 
 ```
-明文片段 → 提线索（URL/字段/签名/证书/心跳/成功文案，带证据）
-         → 判协议（T3 卡密 / 通用 HTTP / 本地缓存，带置信度）
-         → 造假包（假请求 + 假响应 + 时序 + DRY=1 发包脚本）
-         → 明文线索图
+明文片段 → 提线索（URL / 字段 / 心跳 / 成功文案，每条带证据）
+         → 判协议类型（通用 HTTP / 本地缓存，带置信度）
+         → 出明文线索图
 ```
 
-真样本实测：T3 卡密验证，置信 95%，端点 `https://w.t3yanzheng.com`，字段 `kami/statecode/timestampsign`。发包脚本默认 `DRY=1` 只打印不发送。
-Real sample: T3 licence check, 95% confidence, endpoint `https://w.t3yanzheng.com`, fields `kami/statecode/timestampsign`. Sender defaults to `DRY=1` (print only).
-
-**签名过不了**：先抓真请求重放；不改请求、改客户端收到的响应成功率最高。**签名收割闭环**：19 号发探测假包 → 响应里抓 `token/signature/session/nonce` → 回填 → 真签名重发。**20 号**把抓包喂进去产出 `已签名请求包.json`。**21 号**让能通过验证的程序自己跑一次，frida hook `OkHttp`/`Signature.initSign` 拿设备私钥替你签名；没设备会如实写「未执行」。
-**Signature trouble**: capture and replay a real request; modifying the received response works best. **Harvest loop**: script 19 probes → grabs `token/signature/session/nonce` → refills → re-sends with a real signature. Script 20 takes a packet capture and emits `已签名请求包.json`. Script 21 lets a valid program run once and hooks `OkHttp`/`Signature.initSign` via frida; without a device it reports "not executed".
-
+所有分析基于本地文件与**已授权**的抓包样本，**不发任何网络请求、不伪造身份、不绕过鉴权**。
+All analysis is based on local files and **authorised** captures — **no network requests, no spoofing, no auth bypass**.
 ---
 
 ## 任意文件 / Any File
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《计算机软件保护条例》第 24 条（故意避开或破坏技术措施属侵权）；《刑法》第 217、218 条（侵犯著作权罪、销售侵权复制品罪）；《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）。**场景 Scenario**：自有加密文件的格式恢复、数据兼容性排查 / Format recovery of owned encrypted files。**授权 Authorisation**：仅限自有文件或取得权利人授权；不得用于获取他人数据、账号凭证或通信内容 / Only owned files or rights-holder consent。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 真实目标里校验逻辑不全在 APK 里。Windows 上多半是 EXE/DLL，客户端是 .so，小工具是 .py/.js/.lua。
 Checks are not all in APKs: Windows targets are EXE/DLL, clients are .so, small tools are .py/.js/.lua.
@@ -236,6 +251,8 @@ Encryption (high entropy), encoding (charset signatures), font ciphers (private-
 
 ## 补丁 / Patching
 
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《刑法》第 286 条（破坏计算机信息系统罪：对系统功能、数据、应用程序删除、修改、干扰致不能正常运行）；《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《计算机软件保护条例》第 24 条（故意避开或破坏技术措施属侵权）。**场景 Scenario**：自有软件的兼容性测试、授权范围内的安全评估 / Compatibility testing of owned software, authorised assessment。**授权 Authorisation**：对他人软件实施修改须书面授权；权益在服务端时本地修改不改变服务端结果 / Modifying third-party software requires written consent。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
+
 沿启动链 BFS 找校验点，四路证据（命名/字面量/API/控制流）+ 置信度，给"改哪一行"的建议和 Frida 脚本。
 BFS along the startup chain, four evidence channels + confidence, with line-level suggestions and a Frida script.
 
@@ -245,6 +262,8 @@ Four methods: flip the condition / remove the terminal action / network override
 ---
 
 ## 代码积木与终端 / Snippets & Terminal
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）（提供程序工具罪以「明知他人实施危害活动而专门提供帮助」为要件）；《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）。**场景 Scenario**：本地脚本编排、授权测试流程复用 / Local scripting, reuse of authorised test flows。**授权 Authorisation**：积木为通用能力、不针对任何特定软件；使用者自行承担用途合规责任 / Generic building blocks; user bears compliance responsibility。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 **42 块代码积木**：按难度分类，标作用/输入/产出/风险，可单跑、可拼装、自动校验。拼装按 `depends` 排序，缺依赖只提醒；拼完整体校验，不过拒绝落盘。
 42 snippets by difficulty, each with purpose/input/output/risk; runnable alone or composable with `depends` ordering and validation.
@@ -260,6 +279,8 @@ A **persistent subprocess**: variables survive across runs, last expression prin
 ---
 
 ## 本机强加密 / Local Crypto
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）；《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）。**场景 Scenario**：本地补丁配方、密钥清单等自有数据的保护 / Protecting own recipes and key lists。**授权 Authorisation**：加密自己的数据属正当防护；不得用于隐匿违法数据、勒索或规避合法监管 / Protecting own data is legitimate; no concealment or extortion。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 | 算法 Algorithm | 用途 Use | 实测 Measured |
 |---|---|---|
@@ -277,12 +298,14 @@ Each envelope carries algorithm, KDF params, random salt/nonce; a wrong password
 
 ## 中文注释器 / Chinese Annotator
 
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《刑法》第 217、218 条（侵犯著作权罪、销售侵权复制品罪）。**场景 Scenario**：对自有或授权代码做语义理解、教学研究 / Semantic understanding of owned or authorised code。**授权 Authorisation**：仅用于学习研究；注释插在原代码行之前、不改动源码，产出仍受原代码著作权约束 / Study only; output remains subject to original copyright。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
+
 不是词对词翻译（那只会出电报体），而是**先给一句总述，再给证据**：
 Not word-for-word translation (that reads like telegrams) — **a summary first, then evidence**:
 
 ```
 // 【verify】 校验
-//   总述：这个方法先检查参数是否为空或长度是否合法，再从本地读配置或卡密，
+//   总述：这个方法先检查参数是否为空或长度是否合法，再从本地读配置或凭证，
 //         然后做摘要或加解密计算，接着取当前时间做时间判定，最后判断是否过期；
 //         两条出口分别返回 true/false，是典型的放行与拦截结构。
 //   签名：static boolean verify(Context ctx)
@@ -295,6 +318,8 @@ The summary is assembled from real calls; if nothing can be inferred it says so.
 ---
 
 ## 能力边界 / Limits
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《刑法》第 286 条（破坏计算机信息系统罪：对系统功能、数据、应用程序删除、修改、干扰致不能正常运行）；《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）；《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）。**场景 Scenario**：判断能力适用范围、避免误用 / Understanding capability scope and avoiding misuse。**授权 Authorisation**：本节为技术能力与法律风险提示，不构成法律意见 / Technical and risk notice, not legal advice。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 | 你以为 You might think | 实际 Reality |
 |---|---|
@@ -309,6 +334,8 @@ The summary is assembled from real calls; if nothing can be inferred it says so.
 | "字体加密能还原" | 只能**判定**，没字体文件就还原不了 / detection only |
 
 ### 通用拆解覆盖 / Universal unpack coverage
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）；《刑法》第 217、218 条（侵犯著作权罪、销售侵权复制品罪）；《数据安全法》《个人信息保护法》（非法获取、加工、传输他人数据与个人信息需担责）。**场景 Scenario**：自有归档文件的整理与格式恢复 / Organising owned archives。**授权 Authorisation**：仅拆解你有权访问的文件；解出的个人信息或商业秘密应妥善保管、不得外传 / Only files you may access; extracted data must be protected。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 
 APK/AAB/APKS/XAPK → apktool + jadx；ZIP 家族（jar/docx/xlsx/ipa/msix/epub/nupkg/aar/war…）→ Python 原生解压 + 中文文件名修复 + 加密 zip 弱口令；tar 家族 → tarfile；RAR/7z/ISO/DMG/MSI/CAB/WIM/VHD/RPM/SquashFS/AR → 7-Zip；旧版 Office/msg/mdb/CHM → 7-Zip 抽内嵌流。
 

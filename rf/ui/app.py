@@ -2494,7 +2494,8 @@ class App(_ROOT_BASE):
         self.agent_target.insert(0, "")
 
         self.var_deep = tk.BooleanVar(value=True)
-        self.var_cn = tk.BooleanVar(value=True)
+        # 「中文」勾选框初值跟随设置页语言下拉；用户仍可手动勾/取消
+        self.var_cn = tk.BooleanVar(value=config.want_chinese())
         self.var_par = tk.BooleanVar(value=True)
         self.var_write = tk.BooleanVar(value=False)
         for txt, var in (("写操作", self.var_write), ("并行", self.var_par),

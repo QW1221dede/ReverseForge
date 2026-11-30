@@ -30,6 +30,15 @@ from pathlib import Path
 WEB_HTML = Path(__file__).resolve().parent.parent / "ui" / "web.html"
 MAX_BODY = 4 << 20
 
+
+def _want_chinese(explicit=None) -> bool:
+    """回复语言：显式参数优先，否则跟随设置页「语言」下拉。"""
+    try:
+        from .. import config
+        return config.want_chinese(explicit)
+    except Exception:                                # noqa: BLE001
+        return bool(explicit) if explicit is not None else True
+
 # 能开 --app 模式的浏览器（app 模式无地址栏/标签页，看起来是独立应用窗口）
 _BROWSERS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -280,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
             loop = AgentLoop(
                 make_api(),
                 deep_think=bool(body.get("deep", True)),
-                force_chinese=bool(body.get("chinese", True)),
+                force_chinese=_want_chinese(body.get("chinese")),
                 parallel=bool(body.get("parallel", True)),
                 allow_write=bool(body.get("allow_write", False)),
                 on_event=emit,

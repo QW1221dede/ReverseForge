@@ -127,6 +127,32 @@ def ensure_dirs() -> None:
             pass
 
 
+def reply_lang() -> str:
+    """用户在设置页选的回复语言（ui.lang）：'zh' 或 'en'。
+
+    设置页「语言」下拉保存到这里。以前这里存了却没人读，AgentLoop 的
+    force_chinese 默认值写死 True，选了 English 照样被系统提示强制中文。
+    现在所有 Agent 入口都 through 这个函数取默认值。
+    """
+    try:
+        raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        lang = str((raw.get("ui") or {}).get("lang") or "zh").lower()
+        return "en" if lang.startswith("en") else "zh"
+    except Exception:                                # noqa: BLE001
+        return "zh"
+
+
+def want_chinese(explicit: bool | None = None) -> bool:
+    """Agent 是否强制中文回复。
+
+    explicit 是调用方显式传入的值（桌面端的中文勾选框 / API 的 chinese 字段），
+    优先于设置页；没传才跟随设置页的 ui.lang。
+    """
+    if explicit is not None:
+        return bool(explicit)
+    return reply_lang() == "zh"
+
+
 # ---------------------------------------------------------------------------
 # 工具链根目录候选
 # ---------------------------------------------------------------------------
