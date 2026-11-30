@@ -87,6 +87,14 @@ class Bridge:
             info["tools"] = len(tool_schema())
         except Exception:                                # noqa: BLE001
             pass
+        try:
+            from ..tools import capabilities as caps
+            s = caps.coverage_report().get("summary", {})
+            info["caps"] = {"ready": s.get("ready", 0),
+                            "total": s.get("total", 0),
+                            "score": s.get("score", 0)}
+        except Exception:                                # noqa: BLE001
+            pass
         return info
 
     def tools(self) -> dict:
@@ -95,6 +103,69 @@ class Bridge:
             return {"tools": _tools_payload()}
         except Exception as e:                           # noqa: BLE001
             return {"tools": [], "error": str(e)}
+
+    # ---------------- 能力矩阵（百家之长）----------------
+    def capabilities(self) -> dict:
+        """全栈能力覆盖度：每项能力能用吗、缺哪一环。"""
+        try:
+            from ..tools import capabilities as caps
+            return caps.coverage_report()
+        except Exception as e:                           # noqa: BLE001
+            return {"rows": [], "summary": {}, "error": str(e)}
+
+    def cap_matrix(self) -> dict:
+        """完整矩阵（能力 × 方案 × 可用状态）。"""
+        try:
+            from ..tools import capabilities as caps
+            return {"rows": caps.full_matrix()}
+        except Exception as e:                           # noqa: BLE001
+            return {"rows": [], "error": str(e)}
+
+    def cap_detail(self, cap_id: str) -> dict:
+        """单项能力：方案清单 + 缺口。"""
+        try:
+            from ..tools import capabilities as caps
+            cap = caps.catalog.capability(cap_id)
+            if not cap:
+                return {"ok": False, "error": f"未知能力：{cap_id}"}
+            return {
+                "ok": True,
+                "id": cap.id,
+                "name": cap.name,
+                "desc": cap.desc,
+                "stage": cap.stage,
+                "core": list(cap.core),
+                "ready": caps.capability_ready(cap_id),
+                "solutions": caps.plans_for(cap_id),
+                "missing": caps.missing_links(cap_id),
+            }
+        except Exception as e:                           # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+
+    def cap_refresh(self) -> dict:
+        """重新探测（用户刚装完工具时用）。"""
+        try:
+            from ..tools import capabilities as caps
+            caps.refresh()
+            return caps.coverage_report()
+        except Exception as e:                           # noqa: BLE001
+            return {"rows": [], "summary": {}, "error": str(e)}
+
+    def cap_exec(self, cap: str, target: str = "",
+                 prefer: str = "", args: list | None = None) -> dict:
+        """按能力真正执行一次分析。"""
+        try:
+            from ..tools import exec as capexec
+            res = capexec.cap_exec(cap, target=target or None,
+                                   prefer=prefer or "", args=args or [])
+            return {
+                "ok": res.ok, "cap": res.cap, "tool": res.tool,
+                "tool_note": res.tool_note, "data": res.data,
+                "out": res.out[:20000], "rc": res.rc,
+                "error": res.error, "missing": res.missing,
+            }
+        except Exception as e:                           # noqa: BLE001
+            return {"ok": False, "error": str(e)}
 
     # ---------------- 手动调工具 ----------------
     def call(self, tool: str, args: dict | None = None) -> dict:

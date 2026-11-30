@@ -562,6 +562,51 @@ body.dragging::after{
 .alog .ln .k{flex:0 0 auto;font-weight:700}
 .alog .ln.ok .k{color:var(--ok)}
 .alog .ln.bad .k{color:var(--err)}
+
+/* ===== 能力矩阵 ===== */
+.capwrap{display:flex;flex-direction:column;height:100%;padding:16px 20px;gap:12px}
+.caphead{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.caphead b{font-size:15px}
+.caphead span{margin-left:12px;font-size:12.5px;color:var(--muted)}
+.capheadright{display:flex;align-items:center;gap:8px}
+.capheadright input{width:220px;font-size:13px;background:var(--panel);
+  border:none;outline:none;padding:7px 11px;border-radius:var(--radius-sm)}
+.capstages{display:flex;gap:8px;flex-wrap:wrap}
+.capstage{display:flex;align-items:center;gap:8px;padding:7px 12px;
+  background:var(--panel);border-radius:99px;font-size:12px;color:var(--muted)}
+.capstage b{color:var(--text);font-size:13px}
+.capstage .bar2{width:70px;height:5px;border-radius:99px;background:var(--panel2);overflow:hidden}
+.capstage .bar2 i{display:block;height:100%;background:var(--ok)}
+.capstage.half .bar2 i{background:var(--warn)}
+.capstage.zero .bar2 i{background:var(--err)}
+.capbody{flex:1;display:grid;grid-template-columns:minmax(280px,1fr) minmax(320px,1.15fr);
+  gap:14px;min-height:0}
+.caplist,.capdetail{overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.caprow{border:1px solid var(--border);border-radius:var(--radius);padding:11px 13px;
+  cursor:pointer;transition:border-color .15s,background .15s}
+.caprow:hover{border-color:var(--border-hover);background:var(--bg-hover)}
+.caprow.sel{border-color:var(--accent);background:var(--accent-soft)}
+.caprow .ch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.caprow .cn{font-size:13.5px;font-weight:600}
+.caprow .cd{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.55}
+.caprow .cs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.tag.ok{background:#22c55e22;color:#16a34a}
+.tag.warn{background:#eab30822;color:#b45309}
+.tag.err{background:#ef444422;color:#dc2626}
+.tag.core{background:var(--accent-soft);color:var(--text)}
+.capsol{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.capsol.miss{opacity:.62}
+.capsol .sn{font-size:13px;font-weight:600}
+.capsol .so{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.5;word-break:break-all}
+.capsol .sl{font-size:11.5px;color:var(--faint);margin-top:3px}
+.capmissing{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);
+  background:#ef444414;border:1px solid #ef444433}
+.capmissing b{font-size:12.5px;color:#dc2626}
+.capmissing .mi{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.6}
+.capmissing code{background:var(--panel);padding:1px 5px;border-radius:4px;font-size:11px}
+.caphint{font-size:12px;color:var(--muted);line-height:1.7}
 </style>
 </head>
 <body>
@@ -576,6 +621,9 @@ body.dragging::after{
     <div class="rnav">
       <button data-view="tools" title="工具面板">
         <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 005.6 5.6l-9.9 9.9a2 2 0 01-2.8 0l-2.8-2.8a2 2 0 010-2.8z"/><path d="M15 8l1.6 1.6"/></svg>
+      </button>
+      <button data-view="caps" title="能力矩阵">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       </button>
       <button data-view="auto" title="自动化">
         <svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
@@ -727,6 +775,26 @@ body.dragging::after{
             <span id="tStatus"></span>
           </div>
           <pre class="tresult" id="tResult"></pre>
+        </div>
+      </div>
+    </section>
+    <!-- 能力矩阵（百家之长） -->
+    <section class="view" id="view-caps">
+      <div class="capwrap">
+        <div class="caphead">
+          <div>
+            <b>能力矩阵</b>
+            <span id="capScore">正在探测…</span>
+          </div>
+          <div class="capheadright">
+            <input id="capSearch" placeholder="搜索能力或方案…" spellcheck="false">
+            <button class="chip btn" id="btnCapRefresh" title="重新探测已安装的工具">重新探测</button>
+          </div>
+        </div>
+        <div class="capstages" id="capStages"></div>
+        <div class="caplist" id="capList"></div>
+        <div class="capdetail" id="capDetail">
+          <p class="empty">左边选一项能力，看有哪些方案可用、缺哪一环。</p>
         </div>
       </div>
     </section>
@@ -2083,7 +2151,144 @@ body.dragging::after{
     loadSessions();
   }
 
-  function switchView(v) {
+  /* ================= 能力矩阵（百家之长） ================= */
+  const CAPS = { rows: [], matrix: [], loaded: false, sel: null };
+
+  const STAGE_CN = {
+    static: '静态分析', dynamic: '动态分析',
+    write: '写入与验证', recon: '侦察',
+  };
+
+  function capEscape(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function loadCaps(force) {
+    if (CAPS.loaded && !force) return;
+    const el = $('#capScore');
+    if (el) el.textContent = '正在探测…';
+    try {
+      const api = await nativeApi();
+      if (!api) throw new Error('原生桥未就绪');
+      const cov = await api.capabilities();
+      const mx = await api.cap_matrix();
+      CAPS.rows = cov.rows || [];
+      CAPS.matrix = mx.rows || [];
+      CAPS.loaded = true;
+      renderCapStages();
+      renderCapList($('#capSearch').value);
+      const s = cov.summary || {};
+      if (el) el.textContent =
+        `就绪 ${s.ready || 0} · 部分 ${s.partial || 0} · 缺失 ${s.empty || 0} · 覆盖度 ${s.score || 0}%`;
+      if (CAPS.sel) await showCapDetail(CAPS.sel);
+    } catch (e) {
+      if (el) el.textContent = '能力矩阵加载失败：' + e.message;
+    }
+  }
+
+  function renderCapStages() {
+    const box = $('#capStages');
+    if (!box) return;
+    const groups = {};
+    CAPS.rows.forEach(r => (groups[r.stage] = groups[r.stage] || []).push(r));
+    let h = '';
+    Object.keys(groups).forEach(st => {
+      const list = groups[st];
+      const ready = list.filter(r => r.state === 'ready').length;
+      const half = list.filter(r => r.state === 'partial').length;
+      const pct = Math.round((ready + half * 0.5) / list.length * 100);
+      const cls = ready === list.length ? '' : (half ? 'half' : 'zero');
+      h += `<div class="capstage ${cls}"><span>${capEscape(STAGE_CN[st] || st)}</span>`
+        + `<div class="bar2"><i style="width:${pct}%"></i></div>`
+        + `<b>${ready}/${list.length}</b></div>`;
+    });
+    box.innerHTML = h;
+  }
+
+  function renderCapList(kw) {
+    const box = $('#capList');
+    if (!box) return;
+    const q = (kw || '').toLowerCase().trim();
+    const list = CAPS.rows.filter(r => !q ||
+      r.name.toLowerCase().includes(q) ||
+      (r.desc || '').toLowerCase().includes(q) ||
+      r.cap.toLowerCase().includes(q));
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">没有匹配的能力</p>';
+      return;
+    }
+    const stateTag = { ready: ['ok', '就绪'], partial: ['warn', '部分'], empty: ['err', '缺失'] };
+    box.innerHTML = list.map(r => {
+      const st = stateTag[r.state] || ['', r.state];
+      const ids = (r.available_ids || []).slice(0, 4).map(x =>
+        `<span class="tag">${capEscape(x)}</span>`).join('');
+      const more = (r.available_ids || []).length > 4
+        ? `<span class="tag">+${r.available_ids.length - 4}</span>` : '';
+      const sel = CAPS.sel === r.cap ? ' sel' : '';
+      return `<div class="caprow${sel}" data-cap="${capEscape(r.cap)}">`
+        + `<div class="ch"><span class="cn">${capEscape(r.name)}</span>`
+        + `<span class="tag ${st[0]}">${st[1]}</span></div>`
+        + `<div class="cd">${capEscape(r.desc)}</div>`
+        + `<div class="cs">${ids}${more}</div></div>`;
+    }).join('');
+    box.querySelectorAll('.caprow').forEach(el => {
+      el.addEventListener('click', () => showCapDetail(el.dataset.cap));
+    });
+  }
+
+  async function showCapDetail(capId) {
+    CAPS.sel = capId;
+    const box = $('#capDetail');
+    if (!box) return;
+    box.innerHTML = '<p class="empty">加载中…</p>';
+    try {
+      const api = await nativeApi();
+      const d = await api.cap_detail(capId);
+      if (!d || !d.ok) {
+        box.innerHTML = '<p class="empty">' + capEscape(d && d.error || '加载失败') + '</p>';
+        return;
+      }
+      let h = `<div class="caprow sel"><div class="ch"><span class="cn">${capEscape(d.name)}</span>`
+        + `<span class="tag ${d.ready ? 'ok' : 'err'}">${d.ready ? '可用' : '不可用'}</span></div>`
+        + `<div class="cd">${capEscape(d.desc)}</div></div>`;
+
+      h += '<div style="margin-top:10px;font-size:12px;color:var(--muted)">方案（同类可替换）</div>';
+      (d.solutions || []).forEach(s => {
+        const tag = s.available
+          ? '<span class="tag ok">可用</span>'
+          : '<span class="tag">未装</span>';
+        const core = (d.core || []).includes(s.id)
+          ? '<span class="tag core">核心</span>' : '';
+        h += `<div class="capsol${s.available ? '' : ' miss'}">`
+          + `<div style="min-width:0;flex:1">`
+          + `<div class="sn">${capEscape(s.name)} ${core}</div>`
+          + `<div class="so">${capEscape(s.note)}</div>`
+          + `<div class="sl">${capEscape(s.origin)} · ${capEscape(s.license)}</div>`
+          + (s.available ? '' : `<div class="sl">安装：${capEscape(s.install)}</div>`)
+          + `</div><div style="flex:0 0 auto">${tag}</div></div>`;
+      });
+
+      if ((d.missing || []).length) {
+        h += '<div class="capmissing"><b>这条链路缺 ' + d.missing.length + ' 环</b>';
+        d.missing.forEach(m => {
+          h += `<div class="mi">· ${capEscape(m.name)} —— ${capEscape(m.reason || '')}`
+            + (m.install ? `，装法：<code>${capEscape(m.install)}</code>` : '')
+            + `（${capEscape(m.license || '')}）</div>`;
+        });
+        h += '</div>';
+      }
+      box.innerHTML = h;
+    } catch (e) {
+      box.innerHTML = '<p class="empty">加载失败：' + capEscape(e.message) + '</p>';
+    }
+    // 同步高亮
+    document.querySelectorAll('.caprow[data-cap]').forEach(el => {
+      el.classList.toggle('sel', el.dataset.cap === capId);
+    });
+  }
+
+  async function switchView(v) {
     document.querySelectorAll('.rnav button').forEach(x => x.classList.remove('active'));
     const b = document.querySelector('.rnav button[data-view="' + v + '"]');
     if (b) b.classList.add('active');
@@ -2092,7 +2297,29 @@ body.dragging::after{
     if (t) t.classList.add('on');
     if (v === 'settings') { loadSettings(); loadMemory(); loadSys(); loadSecurity(); loadAgentCfg(); }
     if (v === 'tasks') loadTasks();
+    if (v === 'caps') loadCaps(false);
   }
+
+  // 能力矩阵交互
+  (function bindCaps() {
+    const search = document.querySelector('#capSearch');
+    if (search) {
+      search.addEventListener('input', e => renderCapList(e.target.value));
+    }
+    const refresh = document.querySelector('#btnCapRefresh');
+    if (refresh) {
+      refresh.addEventListener('click', async () => {
+        refresh.textContent = '探测中…';
+        try {
+          const api = await nativeApi();
+          if (api) await api.cap_refresh();
+        } catch (e) { /* 忽略：用下面的重载兜底 */ }
+        CAPS.loaded = false;
+        await loadCaps(true);
+        refresh.textContent = '重新探测';
+      });
+    }
+  })();
 
   $('#btnNewChat').onclick = async () => {
     CUR_SID = null;
