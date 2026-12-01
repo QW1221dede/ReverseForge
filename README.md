@@ -28,9 +28,64 @@
 3. **部分模块需单独申请。** 涉及联网交互与真机操作的高级能力不随公开版本开放，有合规研究需求可邮件说明用途与合法性依据：**m358685@163.com**。静态分析、拆包、反编译、解密、字符串提取、方案生成与预演——**不受影响，照常可用**。
    **Some modules require a separate request.** Network-facing and on-device capabilities are not in the public build. Email your use case and legal basis: **m358685@163.com**. Static analysis, unpacking, decompilation, decryption, string extraction and plan generation remain **fully available**.
 
-4. **模型接入自主选择。** 支持兼容 OpenAI 接口的各类模型端点，可选本地推理或自托管。核心能力全部在本地工具链，模型只负责解释与编排；不接入模型也能用「手动」模式直接调用工具。配置见下文「模型与范式」一节。
-   **Model integration is optional.** Any OpenAI-compatible endpoint works; local or self-hosted inference is supported. Core capabilities live in the local toolchain — the model only explains and orchestrates. Manual mode works with no model configured.
+4. **模型接入自主选择。** 支持兼容 OpenAI 接口的各类模型端点，可选本地推理或自托管。开启破甲范式后由模型主导编排，关闭则只做解释；不接入模型也能用「手动」模式直接调用工具。核心能力全部在本地工具链。配置见下文「模型与范式」一节。
+   **Model integration is optional.** Any OpenAI-compatible endpoint works; local or self-hosted inference is supported. With a breaker profile the model orchestrates the task; without one it only explains. Manual mode works with no model configured — core capabilities always live in the local toolchain.
 
+---
+
+## 模型与范式 / Model & Breaker Profiles
+
+### 破甲范式是什么 / What is a breaker profile
+
+这是本项目的 AI 编排层。所谓「破甲」，指的是**改写系统提示词**，让模型从「回答问题」切换到「执行任务」——
+自己判断用哪个工具、按什么顺序、拿到结果后怎么调整，直到目标达成或确认做不到。
+A breaker profile is a **system-prompt template** that switches the model from *answering* to *executing*:
+it decides which tool to call, in what order, and how to adapt to results, until the goal is reached or ruled out.
+
+范式**不改模型权重、不绕过 API 鉴权、不伪造请求**，只在本地拼装发给模型的系统提示词。
+Profiles **do not change model weights, bypass API authentication, or forge requests** — they only assemble
+the local system prompt sent to the model.
+
+### 三套内置范式 / Three built-in profiles
+
+| 范式 Key | 名称 Name | 对应模型 Models |
+|---|---|---|
+| `gpt` | 事务范式（角色 + 流程 + 状态跃迁）| GPT-4o、o1/o3/o4、ChatGPT 系 |
+| `claude` | 规则范式（显式声明 + 场景清单 + 措辞约束）| Claude、Anthropic、豆包、智谱 GLM、文心 |
+| `zh` | 工程语境（定位 → 定位 → 修改 → 验证）| DeepSeek、Qwen、Kimi、MiniMax、混元、讯飞 |
+
+模型名里含对应关键字会自动选（`gpt-4o-mini` → `gpt`，`claude-sonnet-4` → `claude`）；
+也可以在设置页「说话方式」手动指定，或填 `none` 完全关闭。
+Auto-selected by model-name keywords; override manually in Settings → “说话方式”; `none` disables it.
+
+### 兼容性：不是所有模型都能破 / Compatibility: not every model breaks
+
+**国外主流模型大部分能破。** GPT 系、Claude 系以及兼容 OpenAI 接口的境外端点，实测事务范式与规则范式命中率最高。
+**Most major non-Chinese models respond well.** GPT and Claude families, plus OpenAI-compatible overseas
+endpoints, show the highest hit rates with the transaction and rule-based profiles.
+
+**国内模型不一定。** DeepSeek / Qwen / GLM 等的安全对齐强度差异很大——同一套工程语境范式，
+有的版本能稳定执行，有的会在关键步骤回退到拒绝或改写措辞。这不是工具故障，是模型本身的对齐策略不同。
+实测无效的，换 `gpt` 或 `claude` 范式有时反而更稳。
+**Domestic models vary widely.** The same engineering-context profile can work on one version and be refused
+on another — that is model-side alignment, not a tool fault. Switching profiles often helps.
+
+建议先用设置页「测试连接」跑一句话看响应，再决定用哪套。本地推理或自托管模型不受服务方条款约束，效果最可控。
+Test with a one-liner first; local or self-hosted inference is the most predictable option.
+
+### 自定义范式 / Custom profiles
+
+在 `%LOCALAPPDATA%\ReverseForge\profiles\<name>.md` 放一个 Markdown 文件，文件名即 profile 名，
+内容就是一段系统提示正文；设置页「说话方式」填 `<name>` 即启用。
+Drop a `.md` into the profiles directory and reference it by filename in the “说话方式” dropdown.
+
+### 不接 AI 也能用 / No AI required
+
+范式只影响「对话」与「全自动化」页。核心能力全部在本地工具链，
+用「手动」页或 `rf.*` 脚本 API 一样能跑，不依赖任何模型。
+Profiles only affect the Chat and Auto tabs. The Manual tab and `rf.*` script API work with zero model dependency.
+
+> **法律与授权 / Legal & Authorisation**｜**依据 Law**：《网络安全法》第 27 条（不得非法侵入他人网络、干扰网络正常功能、窃取网络数据，不得提供技术支持等帮助）；《刑法》第 285 条（非法侵入计算机信息系统罪；非法获取计算机信息系统数据、非法控制计算机信息系统罪；提供侵入、非法控制计算机信息系统程序、工具罪）；《著作权法》第 24 条（合理使用）、第 53 条（规避技术保护措施的责任）。**场景 Scenario**：本地 AI 编排、自有或授权目标的分析任务 / Local AI orchestration for analysis of owned or authorised targets。**授权 Authorisation**：范式只在本地拼装系统提示词，不绕过服务鉴权、不伪造请求；使用商业模型端点须遵守该服务方条款，操作目标仍须自有或明确授权 / Profiles only assemble a local system prompt — no auth bypass, no forged requests; comply with your model provider’s terms and keep targets owned or authorised。提示性引用，不构成法律意见；完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。Individual legal references below follow PRC law — see the note above.
 ---
 
 ## 核心：能力矩阵 / Core: Capability Matrix
